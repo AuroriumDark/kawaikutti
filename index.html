@@ -252,63 +252,6 @@ footer p{color:#C9B8CC}
 .modal-actions .btn{flex:1}
 .close-x{position:absolute;top:16px;right:16px;width:40px;height:40px;border-radius:50%;background:var(--cream);font-size:1.1rem}
 .modal-wrap{position:relative}
-/* Bundle editor (owner) */
-const bundleModal = document.getElementById("bundleModal");
-function openBundleEditor(){ bundleModal.classList.add("show"); document.getElementById("overlay").classList.add("show"); resetBundleForm(); renderBundleList(); document.getElementById("bName").focus(); }
-function closeBundleEditor(){ bundleModal.classList.remove("show"); if(!document.getElementById("cartDrawer").classList.contains("show") && !document.getElementById("addModal").classList.contains("show")) document.getElementById("overlay").classList.remove("show"); }
-function resetBundleForm(){ document.getElementById("bundleForm").reset(); document.getElementById("bId").value=""; }
-function renderBundleList(){
-  const list = document.getElementById("bundleList");
-  list.innerHTML = bundles.length ? bundles.map((b,i)=>`<div style="display:flex;gap:10px;align-items:center;background:var(--cream);border:1px solid #FFE8F2;border-radius:14px;padding:10px 12px">
-    <span style="font-size:1.5rem">🎁</span>
-    <span style="flex:1;min-width:0"><b>${esc(b.name)}</b> — <span style="color:var(--pink);font-weight:900">${fmt(b.price)}</span><br><small style="color:var(--muted);font-weight:700">${esc(b.sub||"")}</small></span>
-    <button class="pill" onclick="editBundle(${i})" style="padding:6px 12px">✏️</button>
-    <button class="pill" onclick="deleteBundle(${i})" style="padding:6px 12px;color:#D63384">🗑️</button>
-  </div>`).join("") : '<div style="text-align:center;color:var(--muted);font-weight:700;padding:8px 0">No bundles yet — form below creates your first one.</div>';
-}
-function editBundle(i){
-  const b = bundles[i]; if(!b) return;
-  document.getElementById("bId").value = i;
-  document.getElementById("bName").value = b.name;
-  document.getElementById("bSub").value = b.sub||"";
-  document.getElementById("bPrice").value = b.price;
-  document.getElementById("bOld").value = b.old||"";
-  document.getElementById("bBadge").value = b.badge||"";
-  document.getElementById("bFeatures").value = (b.features||[]).join("\n");
-  showToast("Editing: " + b.name);
-}
-function deleteBundle(i){
-  bundles.splice(i,1); saveBundles(); renderBundles(); renderBundleList(); resetBundleForm();
-  showToast("🗑️ Bundle removed.");
-}
-document.getElementById("bundleForm").addEventListener("submit", e=>{
-  e.preventDefault();
-  const id = document.getElementById("bId").value;
-  const b = {
-    name: document.getElementById("bName").value.trim(),
-    sub: document.getElementById("bSub").value.trim(),
-    price: parseInt(document.getElementById("bPrice").value,10)||0,
-    old: parseInt(document.getElementById("bOld").value,10)||0,
-    badge: document.getElementById("bBadge").value,
-    features: document.getElementById("bFeatures").value.split("\n").map(x=>x.trim()).filter(Boolean)
-  };
-  if(!b.name || !b.price){ showToast("Name and price are required."); return; }
-  if(id === "") bundles.push(b); else bundles[parseInt(id,10)] = b;
-  saveBundles(); renderBundles(); renderBundleList(); resetBundleForm();
-  showToast("🎁 Bundle saved!");
-});
-function copyBundlesJS(){
-  const out = "const DEFAULT_BUNDLES = " + JSON.stringify(bundles, null, 2) + ";";
-  const done = ()=>showToast("📋 Copied! Paste over the DEFAULT_BUNDLES line in the file & push to GitHub.");
-  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(out).then(done).catch(done);
-  else { const ta=document.createElement("textarea"); ta.value=out; document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); }catch(e){} document.body.removeChild(ta); done(); }
-}
-function resetBundles(){
-  if(!bundles.length){ showToast("Already empty."); return; }
-  bundles = []; saveBundles(); renderBundles(); renderBundleList(); resetBundleForm();
-  showToast("↺ Bundles reset to empty.");
-}
-
 /* Toast */
 .toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,80px);background:var(--ink);color:#fff;padding:14px 22px;border-radius:999px;font-weight:800;z-index:300;transition:.4s;box-shadow:0 16px 36px rgba(0,0,0,.25);max-width:92vw;text-align:center}
 .toast.show{transform:translate(-50%,0)}
@@ -564,7 +507,7 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
       </div>
       <div><h4>Shop</h4><a href="#shop">All Products</a><a href="#shop" onclick="setFilter('stationery')">Stationery</a><a href="#shop" onclick="setFilter('plushies')">Plushies</a><a href="#shop" onclick="setFilter('stickers')">Stickers</a><a href="#bundles">Gift Bundles</a></div>
       <div><h4>Help</h4><a href="#faq">FAQ</a><a href="#faq">Shipping & COD</a><a href="#faq">Returns</a><a href="#top">Contact Us</a></div>
-      <div><h4>Get Cute Offers 💌</h4><p>Join our list for new launches, sales & a welcome discount.</p><form class="newsletter" onsubmit="event.preventDefault();showToast('🎉 Welcome to the Kawaii family! Check your inbox for 10% off.');this.reset()"><input type="email" required placeholder="Your email address" aria-label="Email address"><button class="btn btn-primary btn-sm" type="submit">Join</button></form><p style="margin-top:14px">📧 <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="0169646d6d6e416a607660686a747575682f686f">[email&#160;protected]</a><br>📱 WhatsApp: +91 98765 43210<br>📍 Kerala, India</p></div>
+      <div><h4>Get Cute Offers 💌</h4><p>Join our list for new launches, sales & a welcome discount.</p><form class="newsletter" onsubmit="event.preventDefault();showToast('🎉 Welcome to the Kawaii family! Check your inbox for 10% off.');this.reset()"><input type="email" required placeholder="Your email address" aria-label="Email address"><button class="btn btn-primary btn-sm" type="submit">Join</button></form><p style="margin-top:14px">📧 <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="bcd4d9d0d0d3fcd7ddcbddd5d7c9c8c8d592d5d2">[email&#160;protected]</a><br>📱 WhatsApp: +91 98765 43210<br>📍 Kerala, India</p></div>
     </div>
     <div class="footer-bottom"><span>© 2026 Kawaii Kutti. All rights reserved. Made with 💖 for little dreamers.</span><span>Stationery & Cute Accessories &nbsp; <button class="owner-link" id="ownerSignin">🔐 Owner</button></span></div>
   </div>
@@ -895,6 +838,64 @@ document.getElementById("addForm").addEventListener("submit",e=>{
   showToast("🎉 "+name+" added to your shop!");
 });
 
+/* Bundle editor (owner) */
+const bundleModal = document.getElementById("bundleModal");
+function openBundleEditor(){ bundleModal.classList.add("show"); document.getElementById("overlay").classList.add("show"); resetBundleForm(); renderBundleList(); document.getElementById("bName").focus(); }
+function closeBundleEditor(){ bundleModal.classList.remove("show"); if(!document.getElementById("cartDrawer").classList.contains("show") && !document.getElementById("addModal").classList.contains("show")) document.getElementById("overlay").classList.remove("show"); }
+function resetBundleForm(){ document.getElementById("bundleForm").reset(); document.getElementById("bId").value=""; }
+function renderBundleList(){
+  const list = document.getElementById("bundleList");
+  list.innerHTML = bundles.length ? bundles.map((b,i)=>`<div style="display:flex;gap:10px;align-items:center;background:var(--cream);border:1px solid #FFE8F2;border-radius:14px;padding:10px 12px">
+    <span style="font-size:1.5rem">🎁</span>
+    <span style="flex:1;min-width:0"><b>${esc(b.name)}</b> — <span style="color:var(--pink);font-weight:900">${fmt(b.price)}</span><br><small style="color:var(--muted);font-weight:700">${esc(b.sub||"")}</small></span>
+    <button class="pill" onclick="editBundle(${i})" style="padding:6px 12px">✏️</button>
+    <button class="pill" onclick="deleteBundle(${i})" style="padding:6px 12px;color:#D63384">🗑️</button>
+  </div>`).join("") : '<div style="text-align:center;color:var(--muted);font-weight:700;padding:8px 0">No bundles yet — form below creates your first one.</div>';
+}
+function editBundle(i){
+  const b = bundles[i]; if(!b) return;
+  document.getElementById("bId").value = i;
+  document.getElementById("bName").value = b.name;
+  document.getElementById("bSub").value = b.sub||"";
+  document.getElementById("bPrice").value = b.price;
+  document.getElementById("bOld").value = b.old||"";
+  document.getElementById("bBadge").value = b.badge||"";
+  document.getElementById("bFeatures").value = (b.features||[]).join("\n");
+  showToast("Editing: " + b.name);
+}
+function deleteBundle(i){
+  bundles.splice(i,1); saveBundles(); renderBundles(); renderBundleList(); resetBundleForm();
+  showToast("🗑️ Bundle removed.");
+}
+document.getElementById("bundleForm").addEventListener("submit", e=>{
+  e.preventDefault();
+  const id = document.getElementById("bId").value;
+  const b = {
+    name: document.getElementById("bName").value.trim(),
+    sub: document.getElementById("bSub").value.trim(),
+    price: parseInt(document.getElementById("bPrice").value,10)||0,
+    old: parseInt(document.getElementById("bOld").value,10)||0,
+    badge: document.getElementById("bBadge").value,
+    features: document.getElementById("bFeatures").value.split("\n").map(x=>x.trim()).filter(Boolean)
+  };
+  if(!b.name || !b.price){ showToast("Name and price are required."); return; }
+  if(id === "") bundles.push(b); else bundles[parseInt(id,10)] = b;
+  saveBundles(); renderBundles(); renderBundleList(); resetBundleForm();
+  showToast("🎁 Bundle saved!");
+});
+function copyBundlesJS(){
+  const out = "const DEFAULT_BUNDLES = " + JSON.stringify(bundles, null, 2) + ";";
+  const done = ()=>showToast("📋 Copied! Paste over the DEFAULT_BUNDLES line in the file & push to GitHub.");
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(out).then(done).catch(done);
+  else { const ta=document.createElement("textarea"); ta.value=out; document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); }catch(e){} document.body.removeChild(ta); done(); }
+}
+function resetBundles(){
+  if(!bundles.length){ showToast("Already empty."); return; }
+  bundles = []; saveBundles(); renderBundles(); renderBundleList(); resetBundleForm();
+  showToast("↺ Bundles reset to empty.");
+}
+
+
 /* Toast */
 let toastT;
 function showToast(msg){ const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),2600); }
@@ -927,6 +928,6 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeModal(); clo
 
 render(); renderCart(); renderBundles();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6587ad21982118e',t:'MTc5NjUzMDYzNA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6587ad21982118e',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-</body>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6587e79bbda1191',t:'MTc5NjUzMDc4NA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6587e79bbda1191',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
