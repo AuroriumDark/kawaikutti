@@ -1,16 +1,15 @@
 {
-  "version": 2,
-  "updated": "2026-12-06T06:58:54.994Z",
+  "version": 3,
+  "updated": "2026-12-06T07:30:31.531Z",
   "products": [
     {
-      "name": "wef",
-      "price": 213,
-      "old": 4124,
+      "name": "qs",
+      "price": 12,
+      "old": 123,
       "cat": "stationery",
       "emoji": "✨",
       "image": "",
       "badge": ""
     }
-  ],
-  "bundles": []
+  ]
 }
