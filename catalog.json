@@ -1,15 +1,5 @@
 {
   "version": 3,
-  "updated": "2026-12-06T08:31:41.500Z",
-  "products": [
-    {
-      "name": "Test",
-      "price": 10,
-      "old": 50,
-      "cat": "stationery",
-      "emoji": "✨",
-      "image": "",
-      "badge": ""
-    }
-  ]
+  "updated": "2026-12-06T12:31:17.045Z",
+  "products": []
 }
