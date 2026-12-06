@@ -1,20 +1,11 @@
 {
   "version": 3,
-  "updated": "2026-12-06T07:37:44.172Z",
+  "updated": "2026-12-06T07:37:56.923Z",
   "products": [
     {
       "name": "qs",
       "price": 12,
       "old": 123,
-      "cat": "stationery",
-      "emoji": "✨",
-      "image": "",
-      "badge": ""
-    },
-    {
-      "name": "he",
-      "price": 12,
-      "old": 132,
       "cat": "stationery",
       "emoji": "✨",
       "image": "",
