@@ -608,63 +608,6 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
 <div class="toast" id="toast" role="status"></div>
 
 <script>
-/* ============ OWNER SIGN-IN — full-page Google login ============
-   Tap Owner -> browser navigates to the REAL Google login page.
-   No popups, so Opera GX / Brave / any blocker CANNOT block it.
-   SETUP: Google Cloud -> APIs & Services -> Credentials -> your OAuth client
-   -> "Authorized redirect URIs" must include EXACTLY:
-        https://kawaikutti.vercel.app
-   (no trailing slash — the same string as JavaScript origins)                 */
-const GOOGLE_CLIENT_ID = "746945495119-k4jlpuu1apcgtfo80lcdl7004cpchmqc.apps.googleusercontent.com";
-const OWNER_EMAIL      = "jaganathofficial2009@gmail.com";
-let OWNER = false;
-function base64UrlDecode(str){
-  str = str.replace(/-/g,'+').replace(/_/g,'/');
-  while(str.length % 4) str += '=';
-  const bytes = Uint8Array.from(atob(str), c => c.charCodeAt(0));
-  return new TextDecoder().decode(bytes);
-}
-function consumeGoogleRedirect(){
-  const m = (location.hash||"").match(/[#&]id_token=([^&]+)/);
-  if(!m) return false;
-  history.replaceState(null, "", location.pathname);
-  try{
-    const p = JSON.parse(base64UrlDecode(m[1].split('.')[1]));
-    const ok = p.aud === GOOGLE_CLIENT_ID &&
-               p.exp * 1000 > Date.now() &&
-               (p.email||"").toLowerCase() === OWNER_EMAIL.toLowerCase() &&
-               (p.email_verified === true || p.email_verified === "true") &&
-               p.nonce === sessionStorage.getItem("kk_nonce");
-    if(ok){
-      OWNER = true; sessionStorage.setItem("kk_owner","1");
-      sessionStorage.setItem("kk_id", m[1]);
-      sbSignIn(m[1], sessionStorage.getItem("kk_nonce")).then(()=>showToast("👑 Owner mode ON — every change goes live worldwide.")).catch(e=>showToast("⚠️ " + (e && e.message || e), 9000));
-    }
-    return ok;
-  }catch(e){ return false; }
-}
-if(sessionStorage.getItem("kk_owner")==="1") OWNER = true;
-const justRedirected = consumeGoogleRedirect();
-if(justRedirected) setTimeout(()=>showToast("👑 Welcome back, owner! Your tools are unlocked."), 400);
-if(OWNER) document.body.classList.add("owner");
-function openGoogleLogin(){
-  try{
-    const nonce = [...crypto.getRandomValues(new Uint32Array(4))].map(n=>n.toString(16).padStart(8,"0")).join("");
-    sessionStorage.setItem("kk_nonce", nonce);
-    const redirect = location.origin; // must EXACTLY match an entry in "Authorized redirect URIs"
-    location.href = "https://accounts.google.com/o/oauth2/v2/auth"
-      + "?client_id=" + encodeURIComponent(GOOGLE_CLIENT_ID)
-      + "&redirect_uri=" + encodeURIComponent(redirect)
-      + "&response_type=id_token"
-      + "&scope=" + encodeURIComponent("openid email")
-      + "&nonce=" + nonce
-      + "&prompt=select_account";
-  }catch(e){
-    showToast("⚠️ Google sign-in needs a secure (https) page opened over the internet.");
-  }
-}
-document.getElementById("ownerSignin").addEventListener("click", openGoogleLogin);
-
 /* ===== ONLINE SHOP (Supabase) — products & bundles sync live for everyone ===== */
 const SB_URL = "https://ncuokrekjlhrezavbsgj.supabase.co";
 const SB_KEY = "sb_publishable__t79PGhR1f6ccuF2wSDQVg_ieEfrdA4";
@@ -742,6 +685,64 @@ async function sbDelete(table, _dbId){
   if(!res.ok){ const t = await res.text().catch(()=>""); throw new Error("Delete failed " + res.status + ": " + t.slice(0,120)); }
 }
 let dbProducts = [], dbBundles = [];
+
+
+/* ============ OWNER SIGN-IN — full-page Google login ============
+   Tap Owner -> browser navigates to the REAL Google login page.
+   No popups, so Opera GX / Brave / any blocker CANNOT block it.
+   SETUP: Google Cloud -> APIs & Services -> Credentials -> your OAuth client
+   -> "Authorized redirect URIs" must include EXACTLY:
+        https://kawaikutti.vercel.app
+   (no trailing slash — the same string as JavaScript origins)                 */
+const GOOGLE_CLIENT_ID = "746945495119-k4jlpuu1apcgtfo80lcdl7004cpchmqc.apps.googleusercontent.com";
+const OWNER_EMAIL      = "jaganathofficial2009@gmail.com";
+let OWNER = false;
+function base64UrlDecode(str){
+  str = str.replace(/-/g,'+').replace(/_/g,'/');
+  while(str.length % 4) str += '=';
+  const bytes = Uint8Array.from(atob(str), c => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+function consumeGoogleRedirect(){
+  const m = (location.hash||"").match(/[#&]id_token=([^&]+)/);
+  if(!m) return false;
+  history.replaceState(null, "", location.pathname);
+  try{
+    const p = JSON.parse(base64UrlDecode(m[1].split('.')[1]));
+    const ok = p.aud === GOOGLE_CLIENT_ID &&
+               p.exp * 1000 > Date.now() &&
+               (p.email||"").toLowerCase() === OWNER_EMAIL.toLowerCase() &&
+               (p.email_verified === true || p.email_verified === "true") &&
+               p.nonce === sessionStorage.getItem("kk_nonce");
+    if(ok){
+      OWNER = true; sessionStorage.setItem("kk_owner","1");
+      sessionStorage.setItem("kk_id", m[1]);
+      sbSignIn(m[1], sessionStorage.getItem("kk_nonce")).then(()=>showToast("👑 Owner mode ON — every change goes live worldwide.")).catch(e=>showToast("⚠️ " + (e && e.message || e), 9000));
+    }
+    return ok;
+  }catch(e){ return false; }
+}
+if(sessionStorage.getItem("kk_owner")==="1") OWNER = true;
+const justRedirected = consumeGoogleRedirect();
+if(justRedirected) setTimeout(()=>showToast("👑 Welcome back, owner! Your tools are unlocked."), 400);
+if(OWNER) document.body.classList.add("owner");
+function openGoogleLogin(){
+  try{
+    const nonce = [...crypto.getRandomValues(new Uint32Array(4))].map(n=>n.toString(16).padStart(8,"0")).join("");
+    sessionStorage.setItem("kk_nonce", nonce);
+    const redirect = location.origin; // must EXACTLY match an entry in "Authorized redirect URIs"
+    location.href = "https://accounts.google.com/o/oauth2/v2/auth"
+      + "?client_id=" + encodeURIComponent(GOOGLE_CLIENT_ID)
+      + "&redirect_uri=" + encodeURIComponent(redirect)
+      + "&response_type=id_token"
+      + "&scope=" + encodeURIComponent("openid email")
+      + "&nonce=" + nonce
+      + "&prompt=select_account";
+  }catch(e){
+    showToast("⚠️ Google sign-in needs a secure (https) page opened over the internet.");
+  }
+}
+document.getElementById("ownerSignin").addEventListener("click", openGoogleLogin);
 
 /* ============================================================
    ★★★  EDIT YOUR PRODUCTS HERE  ★★★
@@ -1112,6 +1113,6 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeModal(); clo
   if(OWNER && !sbAccess) setTimeout(()=>showToast("🔐 Owner mode here won't save online — tap 🔐 Owner to sign in again."), 1200);
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a658e3891c371190',t:'MTc5NjUzNDkyMw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a658e3891c371190',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a658e737ceea1194',t:'MTc5NjUzNTA3NA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a658e737ceea1194',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
