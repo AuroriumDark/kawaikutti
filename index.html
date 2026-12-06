@@ -330,6 +330,8 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
     <div class="nav-actions">
       <button class="btn btn-dark btn-sm owner-only" onclick="openAddModal()" aria-label="Add new product">+ Add Product</button>
       <button class="btn btn-dark btn-sm owner-only" onclick="openBundleEditor()" aria-label="Edit bundles">🎁 Edit Bundles</button>
+      <button class="btn btn-white btn-sm owner-only" onclick="handlePublishClick()" aria-label="Publish to website">🚀 Publish</button>
+      <button class="btn btn-white btn-sm owner-only" onclick="openGhConnect()" aria-label="GitHub connection settings">🔗 GitHub</button>
       <button class="icon-btn" onclick="toggleCart(true)" aria-label="Open cart">🛒<span class="cart-count" id="cartCount">0</span></button>
       <button class="icon-btn hamburger" onclick="document.getElementById('mobileMenu').classList.toggle('show')" aria-label="Menu">☰</button>
     </div>
@@ -340,6 +342,8 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
     <a href="#faq" onclick="this.parentElement.classList.remove('show')">❓ FAQ</a>
     <button class="btn btn-primary owner-only" style="width:100%;margin-top:10px" onclick="openAddModal()">+ Add Your Product (Owner)</button>
     <button class="btn btn-white owner-only" style="width:100%;margin-top:8px" onclick="openBundleEditor()">🎁 Edit Bundles (Owner)</button>
+    <button class="btn btn-dark owner-only" style="width:100%;margin-top:8px" onclick="handlePublishClick()">🚀 Publish to Website</button>
+    <button class="btn btn-white owner-only" style="width:100%;margin-top:8px" onclick="openGhConnect()">🔗 GitHub Connection</button>
   </div>
 </header>
 
@@ -523,7 +527,7 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
     <button class="close-x" onclick="closeBundleEditor()" aria-label="Close">✕</button>
     <span class="eyebrow">Owner • Bundle Editor</span>
     <h3 id="bundleEditorTitle">🎁 Edit your bundles</h3>
-    <p style="color:var(--muted)">Bundles save to the <b>LIVE shop</b> for every visitor on every device. (📋 Copy JS stays as a backup export.)</p>
+    <p style="color:var(--muted)">Every bundle you save is <b>published straight onto your website</b> — live for every visitor in about a minute.</p>
     <div id="bundleList" style="display:grid;gap:10px;margin:14px 0"></div>
     <form class="form-grid" id="bundleForm">
       <input type="hidden" id="bId">
@@ -549,8 +553,50 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
   </div>
 </div>
 
+<!-- PASSMODAL -->
+<div class="modal" id="passModal" role="dialog" aria-modal="true" aria-labelledby="passTitle">
+  <div class="modal-card modal-wrap">
+    <button class="close-x" onclick="closePassModal()" aria-label="Close">✕</button>
+    <span class="eyebrow">Owner Access</span>
+    <h3 id="passTitle">🔐 Owner password</h3>
+    <p style="color:var(--muted);font-weight:700">Unlock to add/edit/remove products & bundles.</p>
+    <form class="form-grid" id="passForm">
+      <label>Password<input type="password" id="passInput" required autocomplete="off" placeholder="••••••••" aria-label="Owner password"></label>
+      <div class="modal-actions">
+        <button type="submit" class="btn btn-primary">Unlock ✨</button>
+        <button type="button" class="btn btn-white" onclick="closePassModal()">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- GITHUB CONNECT MODAL -->
+<div class="modal" id="ghConnectModal" role="dialog" aria-modal="true" aria-labelledby="ghTitle">
+  <div class="modal-card modal-wrap">
+    <button class="close-x" onclick="closeGhConnect()" aria-label="Close">✕</button>
+    <span class="eyebrow">One-time Setup</span>
+    <h3 id="ghTitle">🔗 Connect your website</h3>
+    <p style="color:var(--muted);font-weight:700">One-time setup. After this, every save publishes straight to your site (live in about a minute).</p>
+    <ol style="color:var(--muted);font-weight:700;margin:10px 0 14px 20px;line-height:1.7">
+      <li>Open <b>github.com/settings/personal-access-tokens</b></li>
+      <li><b>Generate new token</b> → name it <b>Kawaikutti Site</b></li>
+      <li><b>Repository access</b> → <b>Only select repositories</b> → pick your site's repo</li>
+      <li><b>Permissions → Contents</b> → <b>Read and write</b> → Generate</li>
+      <li>Copy the token and paste it below</li>
+    </ol>
+    <form class="form-grid" id="ghForm">
+      <label>Repository (owner/name) *<input type="text" id="ghRepo" required placeholder="yourname/kawaii-kutti" autocomplete="off" spellcheck="false" aria-label="Repository owner and name"></label>
+      <label>GitHub token *<input type="password" id="ghToken" required placeholder="github_pat_..." autocomplete="off" aria-label="GitHub token"></label>
+      <div class="modal-actions">
+        <button type="submit" class="btn btn-primary">✅ Save &amp; connect</button>
+        <button type="button" class="btn btn-white" onclick="closeGhConnect()">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <!-- CART DRAWER -->
-<div class="overlay" id="overlay" onclick="toggleCart(false);closeModal();closeBundleEditor()"></div>
+<div class="overlay" id="overlay" onclick="toggleCart(false);closeModal();closeBundleEditor();closePassModal();closeGhConnect()"></div>
 <aside class="drawer" id="cartDrawer" aria-label="Shopping cart">
   <div class="drawer-head"><h3>🛒 Your Cart <span id="drawerCount" style="color:var(--pink)"></span></h3><button class="icon-btn" onclick="toggleCart(false)" aria-label="Close cart">✕</button></div>
   <div class="drawer-body" id="cartBody"></div>
@@ -596,11 +642,9 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
       </div>
     </form>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
-      <button class="btn btn-dark btn-sm" id="publishLocalBtn" onclick="publishLocalData()" style="display:none;width:100%">🚀 Publish my local products & packs (everyone can see them)</button>
-      <button class="btn btn-white btn-sm" onclick="exportCustomJS()">📋 Copy my products (JS)</button>
-      <button class="btn btn-white btn-sm" onclick="clearCustomCache()" style="color:#D63384">🧹 Clear local products</button>
+      <div id="migrateRow" style="display:none;grid-column:1/-1"><button type="button" class="btn btn-dark" style="width:100%" onclick="migrateLocalItems()">📦 Move my local items to the LIVE website</button></div>
     </div>
-    <p style="color:var(--muted);font-size:.78rem;font-weight:700;margin-top:8px">Add/edit/delete here updates the <b>LIVE shop</b> for every visitor on every device. If saving fails, you'll get a red error and NOTHING is stored — fix the connection and it goes straight to the live shop.</p>
+    <p style="color:var(--muted);font-size:.78rem;font-weight:700;margin-top:8px">Every change you save is <b>published straight onto your website</b> through your GitHub repo — live for every visitor in about a minute.</p>
   </div>
 </div>
 
@@ -608,130 +652,102 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
 <div class="toast" id="toast" role="status"></div>
 
 <script>
-/* ===== ONLINE SHOP (Supabase) — products & bundles sync live for everyone ===== */
-const SB_URL = "https://ncuokrekjlhrezavbsgj.supabase.co";
-const SB_KEY = "sb_publishable__t79PGhR1f6ccuF2wSDQVg_ieEfrdA4";
-let sbAccess = sessionStorage.getItem("kk_sb_token") || localStorage.getItem("kk_sb_token") || null;
-let sbRefresh = sessionStorage.getItem("kk_sb_refresh") || localStorage.getItem("kk_sb_refresh") || null;
-
-async function sbFetch(path, opts){
-  opts = opts || {};
-  if(opts.useToken && !sbAccess) throw new Error("You're in owner mode but NOT signed into the online shop — tap 🔐 Owner to sign in again.");
-  const headers = Object.assign({"apikey":SB_KEY,"Content-Type":"application/json"}, opts.headers||{});
-  headers["Authorization"] = "Bearer " + (opts.useToken && sbAccess ? sbAccess : SB_KEY);
-  let res = await fetch(SB_URL + path, {method:opts.method||"GET", headers, body:opts.body!==undefined?JSON.stringify(opts.body):undefined});
-  if(res.status === 401 && opts.useToken && sbRefresh){
-    try{
-      const r = await fetch(SB_URL + "/auth/v1/token?grant_type=refresh_token", {method:"POST", headers:{apikey:SB_KEY,"Content-Type":"application/json"}, body:JSON.stringify({refresh_token:sbRefresh})});
-      const j = await r.json();
-      if(j.access_token){
-        sbAccess = j.access_token; sbRefresh = j.refresh_token || sbRefresh;
-        sessionStorage.setItem("kk_sb_token", sbAccess); sessionStorage.setItem("kk_sb_refresh", sbRefresh||"");
-        headers["Authorization"] = "Bearer " + sbAccess;
-        res = await fetch(SB_URL + path, {method:opts.method||"GET", headers, body:opts.body!==undefined?JSON.stringify(opts.body):undefined});
-      }
-    }catch(e){}
-  }
-  return res;
-}
-async function sbGet(table){
-  try{ const res = await sbFetch("/rest/v1/" + table + "?select=*&order=id.asc"); if(!res.ok) return null; return await res.json(); }catch(e){ return null; }
-}
-function mapProductRow(r){
-  return {id:1000000 + Number(r.id), _dbId:Number(r.id), name:r.name, price:r.price, old:r.old||0, cat:r.cat||"stationery", emoji:r.emoji||"🖊️", image:r.image||"", badge:r.badge||"", rating:0, reviews:0};
-}
-function mapBundleRow(r){
-  return {_dbId:Number(r.id), name:r.name, sub:r.sub||"", price:r.price, old:r.old||0, badge:r.badge||"", features:Array.isArray(r.features)?r.features:[]};
-}
-async function loadShopData(){
-  const [p, b] = await Promise.all([sbGet("products"), sbGet("bundles")]);
-  if(p === null && b === null){ showToast("⚠️ Couldn't reach the online shop — please hard-refresh the page."); return; }
-  dbProducts = (p||[]).map(mapProductRow);
-  dbBundles  = (b||[]).map(mapBundleRow);
-  bundles = [...dbBundles];
-}
-async function sbInsert(table, row){
-  const res = await sbFetch("/rest/v1/" + table, {method:"POST", useToken:true, body:row, headers:{"Prefer":"return=representation"}});
-  if(!res.ok){ const t = await res.text().catch(()=>""); throw new Error("Save failed " + res.status + ": " + t.slice(0,120)); }
-  const j = await res.json();
-  return Array.isArray(j) ? j[0] : j;
-}
-async function sbUpdate(table, _dbId, row){
-  const res = await sbFetch("/rest/v1/" + table + "?id=eq." + _dbId, {method:"PATCH", useToken:true, body:row, headers:{"Prefer":"return=representation"}});
-  if(!res.ok){ const t = await res.text().catch(()=>""); throw new Error("Update failed " + res.status + ": " + t.slice(0,120)); }
-}
-async function sbDelete(table, _dbId){
-  const res = await sbFetch("/rest/v1/" + table + "?id=eq." + _dbId, {method:"DELETE", useToken:true});
-  if(!res.ok){ const t = await res.text().catch(()=>""); throw new Error("Delete failed " + res.status + ": " + t.slice(0,120)); }
-}
-let dbProducts = [], dbBundles = [];
-
-
-/* ============ OWNER SIGN-IN — Supabase + Google, full redirect ============
-   🔐 Owner -> Supabase -> Google -> back to the site with a session in the URL.
-   Sign in ONCE per device. From then on the page silently refreshes that session
-   on every load — no re-logging in, no passwords, no popups.            */
-const OWNER_EMAIL      = "jaganathofficial2009@gmail.com";
+/* ============ OWNER (password) + AUTO-PUBLISH TO GITHUB ============
+   🔐 Owner -> password -> edit inside the site -> every save commits
+   catalog.json to your repo; Vercel rebuilds and everyone sees it.  */
+const GITHUB_API = "https://api.github.com";
+const OWNER_PASSWORD_HASH = "a359017658be80926b8b972ac46177e8fa84a58d4c21537c6a31d46c6975a4d0"; // sha256 of the owner password — never store the plaintext
 let OWNER = false;
-function base64UrlDecode(str){
-  str = str.replace(/-/g,'+').replace(/_/g,'/');
-  while(str.length % 4) str += '=';
-  const bytes = Uint8Array.from(atob(str), c => c.charCodeAt(0));
-  return new TextDecoder().decode(bytes);
-}
-function consumeSupabaseRedirect(){
-  const m = (location.hash||"").match(/[#&]access_token=([^&]+)/);
-  if(!m) return false;
-  history.replaceState(null, "", location.pathname);
+let shopCache = { products: [], bundles: [] };
+
+function hasGhToken(){ return !!(localStorage.getItem("kk_gh_repo") && localStorage.getItem("kk_gh_token")); }
+function ghHeaders(){ return { "Authorization": "Bearer " + localStorage.getItem("kk_gh_token"), "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }; }
+async function loadShopData(){
   try{
-    const p = JSON.parse(base64UrlDecode(m[1].split('.')[1]));
-    const ok = (p.email||"").toLowerCase() === OWNER_EMAIL.toLowerCase() && (p.exp||0) * 1000 > Date.now();
-    if(!ok){ showToast("⚠️ That Google account isn't the shop owner."); return false; }
-    const rm = (location.hash||"").match(/[#&]refresh_token=([^&]+)/);
-    sbAccess = m[1]; sbRefresh = rm ? rm[1] : "";
-    localStorage.setItem("kk_owner","1");
-    localStorage.setItem("kk_sb_token", sbAccess);
-    if(sbRefresh) localStorage.setItem("kk_sb_refresh", sbRefresh);
-    sessionStorage.setItem("kk_sb_token", sbAccess);
-    if(sbRefresh) sessionStorage.setItem("kk_sb_refresh", sbRefresh);
-    return true;
-  }catch(e){ return false; }
-}
-async function restoreOnlineSession(){
-  const rt = localStorage.getItem("kk_sb_refresh");
-  if(!rt) return false;
-  try{
-    const r = await fetch(SB_URL + "/auth/v1/token?grant_type=refresh_token", {method:"POST", headers:{apikey:SB_KEY,"Content-Type":"application/json"}, body:JSON.stringify({refresh_token:rt})});
-    if(!r.ok){
-      try{ localStorage.removeItem("kk_sb_refresh"); localStorage.removeItem("kk_sb_token"); localStorage.removeItem("kk_owner"); }catch(e){}
-      return false;
-    }
+    const r = await fetch("catalog.json?ts=" + Date.now(), {cache:"no-store"});
+    if(!r.ok) return;
     const j = await r.json();
-    sbAccess = j.access_token; sbRefresh = j.refresh_token || rt;
-    sessionStorage.setItem("kk_sb_token", sbAccess); sessionStorage.setItem("kk_sb_refresh", sbRefresh);
-    localStorage.setItem("kk_sb_token", sbAccess); localStorage.setItem("kk_sb_refresh", sbRefresh);
+    shopCache.products = (j.products||[]).map((p,i)=>({ id:1000000+i, name:String(p.name||""), price:+p.price||0, old:+p.old||0, cat:p.cat||"stationery", emoji:p.emoji||"🖊️", image:p.image||"", badge:p.badge||"", rating:0, reviews:0 }));
+    shopCache.bundles  = (j.bundles||[]).map(b=>({ name:String(b.name||""), sub:b.sub||"", price:+b.price||0, old:+b.old||0, badge:b.badge||"", features:Array.isArray(b.features)?b.features:[] }));
+    bundles = [...shopCache.bundles];
+  }catch(e){ /* offline or missing catalog.json */ }
+}
+async function ghGetSha(path){
+  const r = await fetch(GITHUB_API + "/repos/" + localStorage.getItem("kk_gh_repo") + "/contents/" + path, {headers: ghHeaders(), cache:"no-store"});
+  if(r.status === 404) return null;
+  if(!r.ok) throw new Error("GitHub " + r.status);
+  const j = await r.json(); return j.sha || null;
+}
+function buildCatalog(){
+  return {
+    version: 2,
+    updated: new Date().toISOString(),
+    products: [...shopCache.products, ...custom, ...PRODUCTS].map(p=>({name:p.name, price:p.price, old:p.old||0, cat:p.cat||"stationery", emoji:p.emoji||"🖊️", image:p.image||"", badge:p.badge||""})),
+    bundles: bundles.map(b=>({name:b.name, sub:b.sub||"", price:b.price, old:b.old||0, badge:b.badge||"", features:b.features||[]}))
+  };
+}
+async function publishCatalog(){
+  if(!hasGhToken()){ openGhConnect(); showToast("Connect GitHub once — it handles the live publish."); return false; }
+  const repo = localStorage.getItem("kk_gh_repo");
+  try{
+    const content = btoa(unescape(encodeURIComponent(JSON.stringify(buildCatalog(), null, 2))));
+    let attempt = 0, done = false;
+    while(attempt < 2 && !done){
+      const sha = await ghGetSha("catalog.json");
+      const res = await fetch(GITHUB_API + "/repos/" + repo + "/contents/catalog.json", {method:"PUT", headers: Object.assign(ghHeaders(), {"Content-Type":"application/json"}), body: JSON.stringify({message:"update catalog via website 🛍", content: content, sha: sha || undefined})});
+      if(res.ok){ done = true; }
+      else if(res.status === 409 && attempt === 0){ attempt++; }
+      else { const t = await res.text(); throw new Error("GitHub " + res.status + ": " + t.slice(0,140)); }
+    }
+    showToast("🚀 Published! Live on the site in about a minute.");
     return true;
-  }catch(e){ return false; }
-}
-async function bootOwner(){
-  if(consumeSupabaseRedirect()){
-    OWNER = true;
-    document.body.classList.add("owner");
-    setTimeout(()=>showToast("👑 Welcome back, owner! Your changes go live worldwide."), 400);
-  } else if(localStorage.getItem("kk_owner")==="1"){
-    const ok = await restoreOnlineSession();
-    if(ok){ OWNER = true; document.body.classList.add("owner"); }
-    else { localStorage.removeItem("kk_owner"); }
+  }catch(e){
+    showToast("❌ Couldn't publish to GitHub — " + String(e && e.message || e).slice(0,140), 9000);
+    return false;
   }
-  const ob = document.getElementById("ownerSignin");
-  if(ob && OWNER) ob.textContent = "👑 Owner (logged in)";
 }
-function openGoogleLogin(){
-  const redirect = location.origin; // Supabase Site URL — exactly the origin of kawaikutti.vercel.app
-  location.href = SB_URL + "/auth/v1/authorize?provider=google&redirect_to=" + encodeURIComponent(redirect);
+function openPassModal(){ const m=document.getElementById("passModal"); m.classList.add("show"); document.getElementById("overlay").classList.add("show"); document.getElementById("passInput").focus(); }
+function closePassModal(){ const m=document.getElementById("passModal"); m.classList.remove("show"); if(!document.getElementById("cartDrawer").classList.contains("show") && !document.getElementById("addModal").classList.contains("show")) document.getElementById("overlay").classList.remove("show"); }
+async function sha256Hex(str){
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
 }
-document.getElementById("ownerSignin").addEventListener("click", openGoogleLogin);
-bootOwner();
+async function handlePassSubmit(e){
+  e.preventDefault();
+  const input = document.getElementById("passInput");
+  const ok = (await sha256Hex(input.value)) === OWNER_PASSWORD_HASH;
+  if(!ok){ showToast("❌ Wrong password."); input.value=""; input.focus(); return; }
+  OWNER = true; localStorage.setItem("kk_owner","1");
+  document.body.classList.add("owner");
+  const ob = document.getElementById("ownerSignin"); if(ob) ob.textContent = "👑 Owner (logged in)";
+  closePassModal();
+  if(!hasGhToken()){ openGhConnect(); showToast("Almost there — connect GitHub so your edits go live."); }
+  else { showToast("👑 Welcome, owner! You're live-ready."); }
+}
+function openGhConnect(){ const m=document.getElementById("ghConnectModal"); m.classList.add("show"); document.getElementById("overlay").classList.add("show"); try{ document.getElementById("ghRepo").value = localStorage.getItem("kk_gh_repo") || ""; document.getElementById("ghToken").value = ""; document.getElementById("ghTitle").textContent = hasGhToken() ? "🔗 Update your connection" : "🔗 Connect your website"; }catch(e){} document.getElementById("ghRepo").focus(); }
+function closeGhConnect(){ const m=document.getElementById("ghConnectModal"); m.classList.remove("show"); if(!document.getElementById("cartDrawer").classList.contains("show") && !document.getElementById("addModal").classList.contains("show")) document.getElementById("overlay").classList.remove("show"); }
+async function handleGhConnectSubmit(e){
+  e.preventDefault();
+  const repo = document.getElementById("ghRepo").value.trim();
+  const token = document.getElementById("ghToken").value.trim();
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){ showToast("Repo must look like  owner/name"); return; }
+  if(token.length < 20){ showToast("That token looks too short."); return; }
+  try{
+    const r = await fetch(GITHUB_API + "/repos/" + repo, {headers: { "Authorization":"Bearer " + token, "Accept":"application/vnd.github+json" }});
+    if(r.status === 404){ showToast("❌ Repo not found (or token can't see it). Check the name."); return; }
+    if(!r.ok){ showToast("❌ GitHub " + r.status + " — " + (await r.text()).slice(0,120)); return; }
+    const j = await r.json();
+    if(j.permissions && j.permissions.push === false){ showToast("❌ That token can't push to this repo. Give it Contents: Read & Write."); return; }
+    localStorage.setItem("kk_gh_repo", repo); localStorage.setItem("kk_gh_token", token);
+    closeGhConnect();
+    showToast("🔗 Connected to " + repo + "! Every save now goes live automatically.");
+  }catch(err){ showToast("❌ Couldn't reach GitHub — " + String(err).slice(0,120)); }
+}
+async function handlePublishClick(){
+  if(!OWNER){ openPassModal(); return; }
+  await publishCatalog();
+}
+function restoreOwner(){ if(localStorage.getItem("kk_owner")==="1"){ OWNER=true; document.body.classList.add("owner"); const ob=document.getElementById("ownerSignin"); if(ob) ob.textContent="👑 Owner (logged in)"; } }
 
 /* ============================================================
    ★★★  EDIT YOUR PRODUCTS HERE  ★★★
@@ -761,8 +777,8 @@ const PRODUCTS = [
 /* ===== EDIT YOUR BUNDLES HERE — permanent packs live in this array ===== */
 const DEFAULT_BUNDLES = []; // e.g. {name:"🌈 Birthday Blast", sub:"Perfect first order", price:499, old:699, badge:"popular", features:["6 Rainbow Gel Pens","1 Cute Notebook"]},
 /* =============================================================== */
-let bundles = [];
-try{ const saved = localStorage.getItem("kk_bundles"); bundles = saved ? JSON.parse(saved) : [...DEFAULT_BUNDLES]; }catch(e){ bundles = [...DEFAULT_BUNDLES]; }
+let bundles = [...DEFAULT_BUNDLES];
+try{ const saved = localStorage.getItem("kk_bundles"); if(saved) bundles = [...JSON.parse(saved)]; }catch(e){}
 function saveBundles(){ try{ localStorage.setItem("kk_bundles", JSON.stringify(bundles)); }catch(e){} }
 function esc(x){ return String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 function bundleCard(b,i){
@@ -806,7 +822,7 @@ try{ cart = JSON.parse(localStorage.getItem("kk_cart")||"[]"); }catch(e){ cart=[
 let activeCat="all", searchQ="", sortBy="popular", uploadedImg="";
 const grid=document.getElementById("productGrid"), countEl=document.getElementById("productCount");
 
-function allProducts(){ return [...dbProducts, ...custom, ...PRODUCTS]; }
+function allProducts(){ return [...shopCache.products, ...custom, ...PRODUCTS]; }
 function saveCustom(){ try{ localStorage.setItem("kk_custom", JSON.stringify(custom)); }catch(e){} }
 function saveCart(){ try{ localStorage.setItem("kk_cart", JSON.stringify(cart)); }catch(e){} }
 function fmt(n){ return "₹"+Number(n).toLocaleString("en-IN"); }
@@ -902,17 +918,21 @@ function checkout(){
     }catch(e){ copied(false); }
   }
 }
-function deleteCustom(id){
-  const p = allProducts().find(x=>x.id===id);
-  if(p && p._dbId){
-    sbDelete("products", p._dbId).then(()=>{ dbProducts = dbProducts.filter(x=>x._dbId!==p._dbId); render(); showToast("🗑️ Removed from the live shop."); })
-      .catch(()=>showToast("⚠️ Couldn't delete — check your connection.")); return;
+async function deleteCustom(id){
+  const idx = shopCache.products.findIndex(x=>x.id===id);
+  if(idx !== -1){
+    const snap = shopCache.products[idx];
+    shopCache.products.splice(idx,1);
+    const ok = await publishCatalog();
+    if(!ok){ shopCache.products.splice(idx,0,snap); render(); return; }
+    render(); showToast("🗑️ Removed from the live website.");
+    return;
   }
   custom=custom.filter(x=>x.id!==id); saveCustom(); render(); showToast("🗑️ Product deleted on this device.");
 }
 
 /* Add Product */
-function openAddModal(){ document.getElementById("addModal").classList.add("show"); document.getElementById("overlay").classList.add("show"); document.getElementById("fName").focus(); }
+function openAddModal(){ document.getElementById("addModal").classList.add("show"); updateMigrateRow(); document.getElementById("overlay").classList.add("show"); document.getElementById("fName").focus(); }
 function closeModal(){ document.getElementById("addModal").classList.remove("show"); if(!document.getElementById("cartDrawer").classList.contains("show")) document.getElementById("overlay").classList.remove("show"); }
 document.getElementById("fFile").addEventListener("change",e=>{
   const f=e.target.files[0]; if(!f) return;
@@ -940,57 +960,41 @@ document.getElementById("addForm").addEventListener("submit",async e=>{
   const emoji=document.getElementById("fEmoji").value.trim()||"✨";
   const badge=document.getElementById("fBadge").value.trim();
   if(!name||!price){ showToast("Please enter name & price."); return; }
-  const row={name,price,old:old>price?old:0,cat,emoji,image:uploadedImg||"",badge};
-  try{
-    const ins=await sbInsert("products",row);
-    dbProducts.push(mapProductRow(ins));
-  }catch(err){
-    showToast("❌ Couldn't reach the online shop — " + String(err && err.message || err).slice(0,120), 9000);
-    return; // keep the modal open; NOTHING is saved anywhere
-  }
+  if(!hasGhToken()){ openGhConnect(); showToast("Connect GitHub once — then every save is live."); return; }
+  const np = { id:1000000+shopCache.products.length, name, price, old:old>price?old:0, cat, emoji, image:uploadedImg||"", badge, rating:0, reviews:0 };
+  shopCache.products.push(np);
+  const ok = await publishCatalog();
+  if(!ok){ shopCache.products.pop(); render(); return; }
   uploadedImg=""; e.target.reset(); document.getElementById("previewImg").style.display="none";
   closeModal(); setFilter("all"); render();
   document.getElementById("shop").scrollIntoView({behavior:"smooth"});
-  showToast("🎉 "+name+" is LIVE on the site!");
 });
 
-function exportCustomJS(){
-  const data = custom.map(p=>({id:null,name:p.name,price:p.price,old:p.old||0,cat:p.cat,emoji:p.emoji||"🖊️",image:p.image||"",badge:p.badge||""}));
-  const out = "const CUSTOM_PRODUCTS = " + JSON.stringify(data, null, 2) + ";";
-  const done = ()=>showToast("📋 Copied — that's a backup of your local products.");
-  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(out).then(done).catch(()=>fallbackCopy(out, done));
-  else fallbackCopy(out, done);
-}
-function fallbackCopy(out, done){
-  const ta=document.createElement("textarea"); ta.value=out; ta.style.cssText="position:fixed;opacity:0";
-  document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); }catch(e){} document.body.removeChild(ta); done();
-}
-async function publishLocalData(){
+async function migrateLocalItems(){
   let localBundles=[]; try{ localBundles=JSON.parse(localStorage.getItem("kk_bundles")||"[]"); }catch(e){}
-  let movedP=0, failed=[];
-  for(const p of [...custom]){
-    try{ await sbInsert("products",{name:p.name,price:p.price,old:p.old||0,cat:p.cat||"stationery",emoji:p.emoji||"🖊️",image:p.image||"",badge:p.badge||""}); custom.splice(custom.indexOf(p),1); movedP++; }
-    catch(e){ failed.push(p.name); }
+  if(!custom.length && !localBundles.length){ showToast("No local items found on this device."); return; }
+  if(!hasGhToken()){ openGhConnect(); return; }
+  if(!confirm("Move your locally-saved products & bundles onto the LIVE website?")) return;
+  const keepCustom = [...custom];
+  custom = [];
+  for(const p of keepCustom){ shopCache.products.push({id:1000000+shopCache.products.length, name:p.name, price:p.price, old:p.old||0, cat:p.cat||"stationery", emoji:p.emoji||"🖊️", image:p.image||"", badge:p.badge||"", rating:0, reviews:0}); }
+  for(const b of localBundles){ bundles.push({name:b.name, sub:b.sub||"", price:+b.price||0, old:+b.old||0, badge:b.badge||"", features:b.features||[]}); }
+  const ok = await publishCatalog();
+  if(!ok){
+    shopCache.products.splice(shopCache.products.length - keepCustom.length);
+    bundles.splice(bundles.length - localBundles.length);
+    custom = keepCustom; render(); renderBundles(); return;
   }
   saveCustom();
-  let movedB=0;
-  for(const b of localBundles){
-    try{ await sbInsert("bundles",{name:b.name,sub:b.sub||"",price:b.price,old:b.old||0,badge:b.badge||"",features:b.features||[]}); movedB++; }
-    catch(e){ failed.push(b.name); }
-  }
-  if(!failed.length){ try{ localStorage.removeItem("kk_bundles"); }catch(e){} }
-  await loadShopData(); render(); renderBundles(); renderBundleList(); updatePublishBtn(); closeModal();
-  showToast(failed.length ? ("⚠️ Couldn't publish: " + failed.join(", ")) : ("🚀 Published " + movedP + " products & " + movedB + " bundles — LIVE everywhere!"));
+  try{ localStorage.removeItem("kk_bundles"); }catch(e){}
+  const row = document.getElementById("migrateRow"); if(row) row.style.display="none";
+  render(); renderBundles();
+  showToast("🚀 Local items moved to the live website!");
 }
-function updatePublishBtn(){
-  const btn=document.getElementById("publishLocalBtn"); if(!btn) return;
+function updateMigrateRow(){
+  const row = document.getElementById("migrateRow"); if(!row) return;
   let lb=0; try{ lb=JSON.parse(localStorage.getItem("kk_bundles")||"[]").length; }catch(e){}
-  btn.style.display = (custom.length || lb) ? "block" : "none";
-}
-function clearCustomCache(){
-  if(!custom.length){ showToast("No local products on this device."); return; }
-  custom = []; saveCustom(); render();
-  showToast("🧹 Local products cleared. (Sitewide products baked into the file stay.)");
+  row.style.display = (custom.length || lb) ? "grid" : "none";
 }
 
 /* Bundle editor (owner) */
@@ -1009,7 +1013,7 @@ function renderBundleList(){
 }
 function editBundle(i){
   const b = bundles[i]; if(!b) return;
-  document.getElementById("bId").value = (b._dbId != null ? b._dbId : "");
+  document.getElementById("bId").value = i;
   document.getElementById("bName").value = b.name;
   document.getElementById("bSub").value = b.sub||"";
   document.getElementById("bPrice").value = b.price;
@@ -1019,14 +1023,12 @@ function editBundle(i){
   showToast("Editing: " + b.name);
 }
 async function deleteBundle(i){
-  const b = bundles[i]; if(!b) return;
-  if(b._dbId){
-    try{ await sbDelete("bundles", b._dbId); showToast("🗑️ Removed from the live shop."); }
-    catch(e){ showToast("⚠️ Couldn't delete — check your connection."); return; }
-    await loadShopData(); renderBundles(); renderBundleList(); resetBundleForm(); return;
-  }
-  bundles.splice(i,1); saveBundles(); renderBundles(); renderBundleList(); resetBundleForm();
-  showToast("🗑️ Bundle removed on this device.");
+  if(!hasGhToken()){ openGhConnect(); return; }
+  const snap = bundles.splice(i,1)[0];
+  renderBundles(); renderBundleList(); resetBundleForm();
+  const ok = await publishCatalog();
+  if(!ok){ bundles.splice(i,0,snap); renderBundles(); renderBundleList(); return; }
+  showToast("🗑️ Removed from the live website.");
 }
 document.getElementById("bundleForm").addEventListener("submit", async e=>{
   e.preventDefault();
@@ -1040,30 +1042,31 @@ document.getElementById("bundleForm").addEventListener("submit", async e=>{
     features: document.getElementById("bFeatures").value.split("\n").map(x=>x.trim()).filter(Boolean)
   };
   if(!b.name || !b.price){ showToast("Name and price are required."); return; }
-  try{
-    if(id === ""){ await sbInsert("bundles", b); } else { await sbUpdate("bundles", parseInt(id,10), b); }
-    await loadShopData();
-  }catch(err){
-    showToast("❌ Couldn't reach the online shop — " + String(err && err.message || err).slice(0,120), 9000);
-    return; // keep the form as-is; NOTHING is saved
-  }
-  showToast("🎁 Bundle is LIVE on the site!");
+  if(!hasGhToken()){ openGhConnect(); showToast("Connect GitHub once — then every save is live."); return; }
+  const isEdit = id !== "";
+  const snap = isEdit ? bundles[parseInt(id,10)] : null;
+  if(isEdit) bundles[parseInt(id,10)] = b; else bundles.push(b);
   renderBundles(); renderBundleList(); resetBundleForm();
+  const ok = await publishCatalog();
+  if(!ok){ if(isEdit && snap) bundles[parseInt(id,10)] = snap; else bundles.pop(); renderBundles(); renderBundleList(); return; }
+  showToast("🎁 Bundle is LIVE on the site!");
 });
 function copyBundlesJS(){
   const out = "const DEFAULT_BUNDLES = " + JSON.stringify(bundles.map(b=>({name:b.name, sub:b.sub||"", price:b.price, old:b.old||0, badge:b.badge||"", features:b.features||[]})), null, 2) + ";";
-  const done = ()=>showToast("📋 Copied! Paste over the DEFAULT_BUNDLES line in the file & push to GitHub.");
+  const done = ()=>showToast("📋 Copied — paste these bundles into the file whenever you need.");
   if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(out).then(done).catch(done);
   else { const ta=document.createElement("textarea"); ta.value=out; document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); }catch(e){} document.body.removeChild(ta); done(); }
 }
 async function resetBundles(){
   if(!bundles.length){ showToast("Already empty."); return; }
-  if(!confirm("Remove ALL bundles from the LIVE shop — for every visitor on every device?")) return;
-  const failed=[];
-  for(const b of bundles){ if(b._dbId){ try{ await sbDelete("bundles", b._dbId); }catch(e){ failed.push(b.name); } } }
+  if(!hasGhToken()){ openGhConnect(); return; }
+  if(!confirm("Remove ALL bundles from the LIVE website — for every visitor?")) return;
+  const snap = bundles.slice();
   bundles = []; try{ localStorage.removeItem("kk_bundles"); }catch(e){}
   renderBundles(); renderBundleList(); resetBundleForm();
-  showToast(failed.length ? "⚠️ Couldn't remove: " + failed.join(", ") : "↺ Bundles removed from the live shop.");
+  const ok = await publishCatalog();
+  if(!ok){ bundles = snap; saveBundles(); renderBundles(); renderBundleList(); return; }
+  showToast("↺ Bundles removed from the live website.");
 }
 
 
@@ -1094,13 +1097,18 @@ const io=new IntersectionObserver(es=>es.forEach(en=>{ if(en.isIntersecting){ en
 document.querySelectorAll(".reveal").forEach(el=>io.observe(el));
 
 /* Esc closes */
-document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeModal(); closeBundleEditor(); toggleCart(false); } });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeModal(); closeBundleEditor(); closePassModal(); closeGhConnect(); toggleCart(false); } });
+document.getElementById("ownerSignin").addEventListener("click", ()=>{ OWNER ? showToast("👑 You're signed in as owner.") : openPassModal(); });
+document.getElementById("passForm").addEventListener("submit", handlePassSubmit);
+document.getElementById("ghForm").addEventListener("submit", handleGhConnectSubmit);
+
+restoreOwner();
 (async function boot(){
   try{ await loadShopData(); }catch(e){}
   try{ render(); renderCart(); renderBundles(); }catch(e){ console.log("render error", e); }
-  updatePublishBtn();
+  updateMigrateRow();
 })();
 </script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a65919e42af01192',t:'MTc5NjUzNzE1MA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a65919e42af01192',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a65954202ac2d96b',t:'MTc5NjUzOTUzNQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a65954202ac2d96b',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
