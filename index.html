@@ -332,6 +332,7 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
       <button class="btn btn-dark btn-sm owner-only" onclick="openBundleEditor()" aria-label="Edit bundles">🎁 Edit Bundles</button>
       <button class="btn btn-white btn-sm owner-only" onclick="handlePublishClick()" aria-label="Publish to website">🚀 Publish</button>
       <button class="btn btn-white btn-sm owner-only" onclick="openGhConnect()" aria-label="GitHub connection settings">🔗 GitHub</button>
+      <button class="btn btn-white btn-sm owner-only" onclick="handleLogoutClick()" aria-label="Log out of owner mode">🚪 Log out</button>
       <button class="icon-btn" onclick="toggleCart(true)" aria-label="Open cart">🛒<span class="cart-count" id="cartCount">0</span></button>
       <button class="icon-btn hamburger" onclick="document.getElementById('mobileMenu').classList.toggle('show')" aria-label="Menu">☰</button>
     </div>
@@ -344,6 +345,7 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
     <button class="btn btn-white owner-only" style="width:100%;margin-top:8px" onclick="openBundleEditor()">🎁 Edit Bundles (Owner)</button>
     <button class="btn btn-dark owner-only" style="width:100%;margin-top:8px" onclick="handlePublishClick()">🚀 Publish to Website</button>
     <button class="btn btn-white owner-only" style="width:100%;margin-top:8px" onclick="openGhConnect()">🔗 GitHub Connection</button>
+    <button class="btn btn-white owner-only" style="width:100%;margin-top:8px" onclick="handleLogoutClick()">🚪 Log out (Owner)</button>
   </div>
 </header>
 
@@ -513,7 +515,7 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
       <div><h4>Help</h4><a href="#faq">FAQ</a><a href="#faq">Shipping & COD</a><a href="#faq">Returns</a><a href="https://www.instagram.com/kawaikutti" target="_blank" rel="noopener">Contact Us</a></div>
       <div><h4>Get Cute Offers 💌</h4><p>Join our list for new launches, sales & a welcome discount.</p><form class="newsletter" onsubmit="event.preventDefault();showToast('🎉 Welcome to the Kawaii family! Check your inbox for 10% off.');this.reset()"><input type="email" required placeholder="Your email address" aria-label="Email address"><button class="btn btn-primary btn-sm" type="submit">Join</button></form><p style="margin-top:14px">📧 <span id="bizEmail">kawai&#107;&#117;&#116;&#116;&#121;&#111;&#102;&#102;&#105;&#99;&#105;&#97;&#108;</span><br>📍 Tvm, Kerala, India</p></div>
     </div>
-    <div class="footer-bottom"><span>© 2026 Kawaii Kutti. All rights reserved. Made with 💖 for little dreamers.</span><span>Stationery & Cute Accessories &nbsp; <button class="owner-link" id="ownerSignin">🔐 Owner</button></span></div>
+    <div class="footer-bottom"><span>© 2026 Kawaii Kutti. All rights reserved. Made with 💖 for little dreamers.</span><span>Stationery & Cute Accessories &nbsp; <button class="owner-link" id="ownerSignin">🔐 Owner</button> <button class="owner-link owner-only" id="ownerLogout">🚪 Log out</button></span></div>
   </div>
 </footer>
 
@@ -723,7 +725,15 @@ async function handlePassSubmit(e){
   document.body.classList.add("owner");
   const ob = document.getElementById("ownerSignin"); if(ob) ob.textContent = "👑 Owner (logged in)";
   closePassModal();
-  if(!hasGhToken()){ openGhConnect(); showToast("Almost there — connect GitHub so your edits go live."); }
+  if(!hasGhToken()){
+    if(localStorage.getItem("kk_gh_hint_seen") !== "1"){
+      localStorage.setItem("kk_gh_hint_seen","1");
+      openGhConnect();
+      showToast("Almost there — connect GitHub so your edits go live.");
+    } else {
+      showToast("👑 Welcome, owner! GitHub isn't connected on this device — tap 🔗 GitHub when you're ready.");
+    }
+  }
   else { showToast("👑 Welcome, owner! You're live-ready."); }
 }
 function openGhConnect(){ const m=document.getElementById("ghConnectModal"); m.classList.add("show"); document.getElementById("overlay").classList.add("show"); try{ document.getElementById("ghRepo").value = localStorage.getItem("kk_gh_repo") || ""; document.getElementById("ghToken").value = ""; document.getElementById("ghTitle").textContent = hasGhToken() ? "🔗 Update your connection" : "🔗 Connect your website"; }catch(e){} document.getElementById("ghRepo").focus(); }
@@ -750,6 +760,13 @@ async function handlePublishClick(){
   await publishCatalog();
 }
 function restoreOwner(){ if(localStorage.getItem("kk_owner")==="1"){ OWNER=true; document.body.classList.add("owner"); const ob=document.getElementById("ownerSignin"); if(ob) ob.textContent="👑 Owner (logged in)"; } }
+function handleLogoutClick(){
+  OWNER = false;
+  try{ localStorage.removeItem("kk_owner"); }catch(e){}
+  document.body.classList.remove("owner");
+  const ob = document.getElementById("ownerSignin"); if(ob) ob.textContent = "🔐 Owner";
+  showToast("👋 Logged out — back to customer view.");
+}
 
 /* ============================================================
    ★★★  EDIT YOUR PRODUCTS HERE  ★★★
@@ -1103,6 +1120,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeModal(); clo
 document.getElementById("ownerSignin").addEventListener("click", ()=>{ OWNER ? showToast("👑 You're signed in as owner.") : openPassModal(); });
 document.getElementById("passForm").addEventListener("submit", handlePassSubmit);
 document.getElementById("ghForm").addEventListener("submit", handleGhConnectSubmit);
+document.getElementById("ownerLogout").addEventListener("click", handleLogoutClick);
 
 restoreOwner();
 (async function boot(){
@@ -1112,5 +1130,5 @@ restoreOwner();
 })();
 </script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a65965bd5b1bc91f',t:'MTc5NjU0MDI1Ng=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a65965bd5b1bc91f',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6596f5b2dbcc91f',t:'MTc5NjU0MDY1MA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6596f5b2dbcc91f',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
