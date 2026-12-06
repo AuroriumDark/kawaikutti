@@ -611,8 +611,8 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
 /* ===== ONLINE SHOP (Supabase) — products & bundles sync live for everyone ===== */
 const SB_URL = "https://ncuokrekjlhrezavbsgj.supabase.co";
 const SB_KEY = "sb_publishable__t79PGhR1f6ccuF2wSDQVg_ieEfrdA4";
-let sbAccess = sessionStorage.getItem("kk_sb_token") || null;
-let sbRefresh = sessionStorage.getItem("kk_sb_refresh") || null;
+let sbAccess = sessionStorage.getItem("kk_sb_token") || localStorage.getItem("kk_sb_token") || null;
+let sbRefresh = sessionStorage.getItem("kk_sb_refresh") || localStorage.getItem("kk_sb_refresh") || null;
 
 async function sbFetch(path, opts){
   opts = opts || {};
@@ -633,26 +633,6 @@ async function sbFetch(path, opts){
     }catch(e){}
   }
   return res;
-}
-async function sbSignIn(idToken, nonce){
-  const attempts = [
-    {provider:"google", id_token:idToken, nonce:nonce||undefined},
-    {provider:"google", id_token:idToken}
-  ];
-  let lastDetail = "?";
-  for(const body of attempts){
-    try{
-      const res = await fetch(SB_URL + "/auth/v1/token?grant_type=id_token", {method:"POST", headers:{apikey:SB_KEY,"Content-Type":"application/json"}, body:JSON.stringify(body)});
-      if(res.ok){
-        const j = await res.json();
-        sbAccess = j.access_token; sbRefresh = j.refresh_token || "";
-        sessionStorage.setItem("kk_sb_token", sbAccess); sessionStorage.setItem("kk_sb_refresh", sbRefresh);
-        return j;
-      }
-      lastDetail = res.status + " " + (await res.text()).slice(0,160);
-    }catch(e){ lastDetail = String(e && e.message || e).slice(0,160); }
-  }
-  throw new Error("Online-shop sign-in failed: " + lastDetail);
 }
 async function sbGet(table){
   try{ const res = await sbFetch("/rest/v1/" + table + "?select=*&order=id.asc"); if(!res.ok) return null; return await res.json(); }catch(e){ return null; }
@@ -687,14 +667,10 @@ async function sbDelete(table, _dbId){
 let dbProducts = [], dbBundles = [];
 
 
-/* ============ OWNER SIGN-IN — full-page Google login ============
-   Tap Owner -> browser navigates to the REAL Google login page.
-   No popups, so Opera GX / Brave / any blocker CANNOT block it.
-   SETUP: Google Cloud -> APIs & Services -> Credentials -> your OAuth client
-   -> "Authorized redirect URIs" must include EXACTLY:
-        https://kawaikutti.vercel.app
-   (no trailing slash — the same string as JavaScript origins)                 */
-const GOOGLE_CLIENT_ID = "746945495119-k4jlpuu1apcgtfo80lcdl7004cpchmqc.apps.googleusercontent.com";
+/* ============ OWNER SIGN-IN — Supabase + Google, full redirect ============
+   🔐 Owner -> Supabase -> Google -> back to the site with a session in the URL.
+   Sign in ONCE per device. From then on the page silently refreshes that session
+   on every load — no re-logging in, no passwords, no popups.            */
 const OWNER_EMAIL      = "jaganathofficial2009@gmail.com";
 let OWNER = false;
 function base64UrlDecode(str){
@@ -703,46 +679,59 @@ function base64UrlDecode(str){
   const bytes = Uint8Array.from(atob(str), c => c.charCodeAt(0));
   return new TextDecoder().decode(bytes);
 }
-function consumeGoogleRedirect(){
-  const m = (location.hash||"").match(/[#&]id_token=([^&]+)/);
+function consumeSupabaseRedirect(){
+  const m = (location.hash||"").match(/[#&]access_token=([^&]+)/);
   if(!m) return false;
   history.replaceState(null, "", location.pathname);
   try{
     const p = JSON.parse(base64UrlDecode(m[1].split('.')[1]));
-    const ok = p.aud === GOOGLE_CLIENT_ID &&
-               p.exp * 1000 > Date.now() &&
-               (p.email||"").toLowerCase() === OWNER_EMAIL.toLowerCase() &&
-               (p.email_verified === true || p.email_verified === "true") &&
-               p.nonce === sessionStorage.getItem("kk_nonce");
-    if(ok){
-      OWNER = true; sessionStorage.setItem("kk_owner","1");
-      sessionStorage.setItem("kk_id", m[1]);
-      sbSignIn(m[1], sessionStorage.getItem("kk_nonce")).then(()=>showToast("👑 Owner mode ON — every change goes live worldwide.")).catch(e=>showToast("⚠️ " + (e && e.message || e), 9000));
-    }
-    return ok;
+    const ok = (p.email||"").toLowerCase() === OWNER_EMAIL.toLowerCase() && (p.exp||0) * 1000 > Date.now();
+    if(!ok){ showToast("⚠️ That Google account isn't the shop owner."); return false; }
+    const rm = (location.hash||"").match(/[#&]refresh_token=([^&]+)/);
+    sbAccess = m[1]; sbRefresh = rm ? rm[1] : "";
+    localStorage.setItem("kk_owner","1");
+    localStorage.setItem("kk_sb_token", sbAccess);
+    if(sbRefresh) localStorage.setItem("kk_sb_refresh", sbRefresh);
+    sessionStorage.setItem("kk_sb_token", sbAccess);
+    if(sbRefresh) sessionStorage.setItem("kk_sb_refresh", sbRefresh);
+    return true;
   }catch(e){ return false; }
 }
-if(sessionStorage.getItem("kk_owner")==="1") OWNER = true;
-const justRedirected = consumeGoogleRedirect();
-if(justRedirected) setTimeout(()=>showToast("👑 Welcome back, owner! Your tools are unlocked."), 400);
-if(OWNER) document.body.classList.add("owner");
-function openGoogleLogin(){
+async function restoreOnlineSession(){
+  const rt = localStorage.getItem("kk_sb_refresh");
+  if(!rt) return false;
   try{
-    const nonce = [...crypto.getRandomValues(new Uint32Array(4))].map(n=>n.toString(16).padStart(8,"0")).join("");
-    sessionStorage.setItem("kk_nonce", nonce);
-    const redirect = location.origin; // must EXACTLY match an entry in "Authorized redirect URIs"
-    location.href = "https://accounts.google.com/o/oauth2/v2/auth"
-      + "?client_id=" + encodeURIComponent(GOOGLE_CLIENT_ID)
-      + "&redirect_uri=" + encodeURIComponent(redirect)
-      + "&response_type=id_token"
-      + "&scope=" + encodeURIComponent("openid email")
-      + "&nonce=" + nonce
-      + "&prompt=select_account";
-  }catch(e){
-    showToast("⚠️ Google sign-in needs a secure (https) page opened over the internet.");
+    const r = await fetch(SB_URL + "/auth/v1/token?grant_type=refresh_token", {method:"POST", headers:{apikey:SB_KEY,"Content-Type":"application/json"}, body:JSON.stringify({refresh_token:rt})});
+    if(!r.ok){
+      try{ localStorage.removeItem("kk_sb_refresh"); localStorage.removeItem("kk_sb_token"); localStorage.removeItem("kk_owner"); }catch(e){}
+      return false;
+    }
+    const j = await r.json();
+    sbAccess = j.access_token; sbRefresh = j.refresh_token || rt;
+    sessionStorage.setItem("kk_sb_token", sbAccess); sessionStorage.setItem("kk_sb_refresh", sbRefresh);
+    localStorage.setItem("kk_sb_token", sbAccess); localStorage.setItem("kk_sb_refresh", sbRefresh);
+    return true;
+  }catch(e){ return false; }
+}
+async function bootOwner(){
+  if(consumeSupabaseRedirect()){
+    OWNER = true;
+    document.body.classList.add("owner");
+    setTimeout(()=>showToast("👑 Welcome back, owner! Your changes go live worldwide."), 400);
+  } else if(localStorage.getItem("kk_owner")==="1"){
+    const ok = await restoreOnlineSession();
+    if(ok){ OWNER = true; document.body.classList.add("owner"); }
+    else { localStorage.removeItem("kk_owner"); }
   }
+  const ob = document.getElementById("ownerSignin");
+  if(ob && OWNER) ob.textContent = "👑 Owner (logged in)";
+}
+function openGoogleLogin(){
+  const redirect = location.origin; // Supabase Site URL — exactly the origin of kawaikutti.vercel.app
+  location.href = SB_URL + "/auth/v1/authorize?provider=google&redirect_to=" + encodeURIComponent(redirect);
 }
 document.getElementById("ownerSignin").addEventListener("click", openGoogleLogin);
+bootOwner();
 
 /* ============================================================
    ★★★  EDIT YOUR PRODUCTS HERE  ★★★
@@ -1110,9 +1099,8 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeModal(); clo
   try{ await loadShopData(); }catch(e){}
   try{ render(); renderCart(); renderBundles(); }catch(e){ console.log("render error", e); }
   updatePublishBtn();
-  if(OWNER && !sbAccess) setTimeout(()=>showToast("🔐 Owner mode here won't save online — tap 🔐 Owner to sign in again."), 1200);
 })();
 </script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a658ef42fb6c1194',t:'MTc5NjUzNTQwMw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a658ef42fb6c1194',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a658fda05fb91191',t:'MTc5NjUzNTk5Mg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a658fda05fb91191',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
