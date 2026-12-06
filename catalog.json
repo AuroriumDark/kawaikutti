@@ -1,16 +1,7 @@
 {
   "version": 3,
-  "updated": "2026-12-06T12:33:26.666Z",
+  "updated": "2026-12-06T12:33:31.740Z",
   "products": [
-    {
-      "name": "Test",
-      "price": 149,
-      "old": 199,
-      "cat": "stationery",
-      "emoji": "✨",
-      "image": "",
-      "badge": ""
-    },
     {
       "name": "Test",
       "price": 149,
