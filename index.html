@@ -673,6 +673,7 @@ let sbRefresh = sessionStorage.getItem("kk_sb_refresh") || null;
 
 async function sbFetch(path, opts){
   opts = opts || {};
+  if(opts.useToken && !sbAccess) throw new Error("You're in owner mode but NOT signed into the online shop — tap 🔐 Owner to sign in again.");
   const headers = Object.assign({"apikey":SB_KEY,"Content-Type":"application/json"}, opts.headers||{});
   headers["Authorization"] = "Bearer " + (opts.useToken && sbAccess ? sbAccess : SB_KEY);
   let res = await fetch(SB_URL + path, {method:opts.method||"GET", headers, body:opts.body!==undefined?JSON.stringify(opts.body):undefined});
@@ -728,17 +729,17 @@ async function loadShopData(){
 }
 async function sbInsert(table, row){
   const res = await sbFetch("/rest/v1/" + table, {method:"POST", useToken:true, body:row, headers:{"Prefer":"return=representation"}});
-  if(!res.ok) throw new Error("Save failed (" + res.status + ")");
+  if(!res.ok){ const t = await res.text().catch(()=>""); throw new Error("Save failed " + res.status + ": " + t.slice(0,120)); }
   const j = await res.json();
   return Array.isArray(j) ? j[0] : j;
 }
 async function sbUpdate(table, _dbId, row){
   const res = await sbFetch("/rest/v1/" + table + "?id=eq." + _dbId, {method:"PATCH", useToken:true, body:row, headers:{"Prefer":"return=representation"}});
-  if(!res.ok) throw new Error("Update failed (" + res.status + ")");
+  if(!res.ok){ const t = await res.text().catch(()=>""); throw new Error("Update failed " + res.status + ": " + t.slice(0,120)); }
 }
 async function sbDelete(table, _dbId){
   const res = await sbFetch("/rest/v1/" + table + "?id=eq." + _dbId, {method:"DELETE", useToken:true});
-  if(!res.ok) throw new Error("Delete failed (" + res.status + ")");
+  if(!res.ok){ const t = await res.text().catch(()=>""); throw new Error("Delete failed " + res.status + ": " + t.slice(0,120)); }
 }
 let dbProducts = [], dbBundles = [];
 
@@ -1108,8 +1109,9 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeModal(); clo
   try{ await loadShopData(); }catch(e){}
   try{ render(); renderCart(); renderBundles(); }catch(e){ console.log("render error", e); }
   updatePublishBtn();
+  if(OWNER && !sbAccess) setTimeout(()=>showToast("🔐 Owner mode here won't save online — tap 🔐 Owner to sign in again."), 1200);
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a658df266cb3118e',t:'MTc5NjUzNDc0NA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a658df266cb3118e',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a658e3891c371190',t:'MTc5NjUzNDkyMw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a658e3891c371190',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
