@@ -252,6 +252,63 @@ footer p{color:#C9B8CC}
 .modal-actions .btn{flex:1}
 .close-x{position:absolute;top:16px;right:16px;width:40px;height:40px;border-radius:50%;background:var(--cream);font-size:1.1rem}
 .modal-wrap{position:relative}
+/* Bundle editor (owner) */
+const bundleModal = document.getElementById("bundleModal");
+function openBundleEditor(){ bundleModal.classList.add("show"); document.getElementById("overlay").classList.add("show"); resetBundleForm(); renderBundleList(); document.getElementById("bName").focus(); }
+function closeBundleEditor(){ bundleModal.classList.remove("show"); if(!document.getElementById("cartDrawer").classList.contains("show") && !document.getElementById("addModal").classList.contains("show")) document.getElementById("overlay").classList.remove("show"); }
+function resetBundleForm(){ document.getElementById("bundleForm").reset(); document.getElementById("bId").value=""; }
+function renderBundleList(){
+  const list = document.getElementById("bundleList");
+  list.innerHTML = bundles.length ? bundles.map((b,i)=>`<div style="display:flex;gap:10px;align-items:center;background:var(--cream);border:1px solid #FFE8F2;border-radius:14px;padding:10px 12px">
+    <span style="font-size:1.5rem">🎁</span>
+    <span style="flex:1;min-width:0"><b>${esc(b.name)}</b> — <span style="color:var(--pink);font-weight:900">${fmt(b.price)}</span><br><small style="color:var(--muted);font-weight:700">${esc(b.sub||"")}</small></span>
+    <button class="pill" onclick="editBundle(${i})" style="padding:6px 12px">✏️</button>
+    <button class="pill" onclick="deleteBundle(${i})" style="padding:6px 12px;color:#D63384">🗑️</button>
+  </div>`).join("") : '<div style="text-align:center;color:var(--muted);font-weight:700;padding:8px 0">No bundles yet — form below creates your first one.</div>';
+}
+function editBundle(i){
+  const b = bundles[i]; if(!b) return;
+  document.getElementById("bId").value = i;
+  document.getElementById("bName").value = b.name;
+  document.getElementById("bSub").value = b.sub||"";
+  document.getElementById("bPrice").value = b.price;
+  document.getElementById("bOld").value = b.old||"";
+  document.getElementById("bBadge").value = b.badge||"";
+  document.getElementById("bFeatures").value = (b.features||[]).join("\n");
+  showToast("Editing: " + b.name);
+}
+function deleteBundle(i){
+  bundles.splice(i,1); saveBundles(); renderBundles(); renderBundleList(); resetBundleForm();
+  showToast("🗑️ Bundle removed.");
+}
+document.getElementById("bundleForm").addEventListener("submit", e=>{
+  e.preventDefault();
+  const id = document.getElementById("bId").value;
+  const b = {
+    name: document.getElementById("bName").value.trim(),
+    sub: document.getElementById("bSub").value.trim(),
+    price: parseInt(document.getElementById("bPrice").value,10)||0,
+    old: parseInt(document.getElementById("bOld").value,10)||0,
+    badge: document.getElementById("bBadge").value,
+    features: document.getElementById("bFeatures").value.split("\n").map(x=>x.trim()).filter(Boolean)
+  };
+  if(!b.name || !b.price){ showToast("Name and price are required."); return; }
+  if(id === "") bundles.push(b); else bundles[parseInt(id,10)] = b;
+  saveBundles(); renderBundles(); renderBundleList(); resetBundleForm();
+  showToast("🎁 Bundle saved!");
+});
+function copyBundlesJS(){
+  const out = "const DEFAULT_BUNDLES = " + JSON.stringify(bundles, null, 2) + ";";
+  const done = ()=>showToast("📋 Copied! Paste over the DEFAULT_BUNDLES line in the file & push to GitHub.");
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(out).then(done).catch(done);
+  else { const ta=document.createElement("textarea"); ta.value=out; document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); }catch(e){} document.body.removeChild(ta); done(); }
+}
+function resetBundles(){
+  if(!bundles.length){ showToast("Already empty."); return; }
+  bundles = []; saveBundles(); renderBundles(); renderBundleList(); resetBundleForm();
+  showToast("↺ Bundles reset to empty.");
+}
+
 /* Toast */
 .toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,80px);background:var(--ink);color:#fff;padding:14px 22px;border-radius:999px;font-weight:800;z-index:300;transition:.4s;box-shadow:0 16px 36px rgba(0,0,0,.25);max-width:92vw;text-align:center}
 .toast.show{transform:translate(-50%,0)}
@@ -325,10 +382,11 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
       <span class="logo-text">Kawaii Kutti<small>Stationery & Cute Accessories</small></span>
     </a>
     <nav class="nav-links" aria-label="Main navigation">
-      <a href="#shop">Shop</a><a href="#features">Why Us</a><a href="#bundles">Bundles</a><a href="#faq">FAQ</a>
+      <a href="#shop">Shop</a><a href="#features">Why Us</a><a href="#faq">FAQ</a>
     </nav>
     <div class="nav-actions">
       <button class="btn btn-dark btn-sm owner-only" onclick="openAddModal()" aria-label="Add new product">+ Add Product</button>
+      <button class="btn btn-dark btn-sm owner-only" onclick="openBundleEditor()" aria-label="Edit bundles">🎁 Edit Bundles</button>
       <button class="icon-btn" onclick="toggleCart(true)" aria-label="Open cart">🛒<span class="cart-count" id="cartCount">0</span></button>
       <button class="icon-btn hamburger" onclick="document.getElementById('mobileMenu').classList.toggle('show')" aria-label="Menu">☰</button>
     </div>
@@ -336,9 +394,9 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
   <div class="container mobile-menu" id="mobileMenu">
     <a href="#shop" onclick="this.parentElement.classList.remove('show')">🛍️ Shop All Products</a>
     <a href="#features" onclick="this.parentElement.classList.remove('show')">✨ Why Kawaii Kutti</a>
-    <a href="#bundles" onclick="this.parentElement.classList.remove('show')">🎁 Gift Bundles</a>
     <a href="#faq" onclick="this.parentElement.classList.remove('show')">❓ FAQ</a>
     <button class="btn btn-primary owner-only" style="width:100%;margin-top:10px" onclick="openAddModal()">+ Add Your Product (Owner)</button>
+    <button class="btn btn-white owner-only" style="width:100%;margin-top:8px" onclick="openBundleEditor()">🎁 Edit Bundles (Owner)</button>
   </div>
 </header>
 
@@ -351,7 +409,6 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
       <p>India's happiest kawaii shop for kids — colourful stationery, cuddly plushies, sparkly stickers & cute accessories. Safe, premium quality, and loved by families across India.</p>
       <div class="hero-cta">
         <a href="#shop" class="btn btn-primary">🛍️ Shop Now</a>
-        <a href="#bundles" class="btn btn-white">🎁 View Gift Bundles</a>
       </div>
     </div>
     <div class="stage reveal visible" data-delay="1">
@@ -460,30 +517,14 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
 </section>
 
 
-<!-- PRICING / BUNDLES -->
-<section class="section" id="bundles">
+<!-- PRICING / BUNDLES (empty by default — owner builds packs in the editor) -->
+<section class="section" id="bundles" style="display:none" aria-labelledby="bundlesTitle">
   <div class="container">
-    <div class="center reveal"><span class="eyebrow">Gift Bundles</span><h2 class="title">Save more with <span>happy bundles</span></h2><p class="lead">Curated packs for school, birthdays & surprises — up to 30% cheaper than buying separately.</p></div>
-    <div class="pricing-grid">
-      <div class="price-card reveal">
-        <h3>🌱 Starter Pack</h3><p style="color:var(--muted);font-weight:700">Perfect first order</p>
-        <div class="amt">₹499 <small>₹699 value</small></div>
-        <ul><li>6 Rainbow Gel Pens</li><li>1 Cute Notebook</li><li>1 Sticker Pack (50 pcs)</li><li>1 Eraser Set</li><li>Free gift card</li></ul>
-        <button class="btn btn-white" onclick="addBundle('Starter Pack',499)">Add Bundle to Cart</button>
-      </div>
-      <div class="price-card popular reveal" data-delay="1">
-        <span class="pop-tag">⭐ MOST POPULAR</span>
-        <h3>🌈 Happy Pack</h3><p style="opacity:.8;font-weight:700">Best for school</p>
-        <div class="amt">₹999 <small>₹1,399 value</small></div>
-        <ul><li>Everything in Starter</li><li>1 Mini Plushie</li><li>1 Pencil Pouch</li><li>1 Washi Tape Set</li><li>Free gift wrap</li></ul>
-        <button class="btn btn-primary" onclick="addBundle('Happy Pack',999)">Add Bundle to Cart</button>
-      </div>
-      <div class="price-card reveal" data-delay="2">
-        <h3>👑 Dream Pack</h3><p style="color:var(--muted);font-weight:700">Ultimate birthday surprise</p>
-        <div class="amt">₹1,799 <small>₹2,499 value</small></div>
-        <ul><li>Everything in Happy Pack</li><li>1 Backpack or Tote</li><li>1 Mystery Kawaii Box</li><li>Personalised name card</li><li>Priority delivery</li></ul>
-        <button class="btn btn-white" onclick="addBundle('Dream Pack',1799)">Add Bundle to Cart</button>
-      </div>
+    <div class="center reveal"><span class="eyebrow">Gift Bundles</span><h2 class="title" id="bundlesTitle">Save more with <span>happy bundles</span></h2><p class="lead">Special curated packs — perfect for school, birthdays & surprises.</p></div>
+    <div class="pricing-grid" id="bundleGrid"></div>
+    <div class="center reveal owner-only" style="margin-top:18px">
+      <button class="btn btn-dark" onclick="openBundleEditor()">🎁 Edit Bundles (Owner)</button>
+      <p style="color:var(--muted);margin-top:10px;font-weight:700">You're in owner mode — create, edit or remove bundles here.</p>
     </div>
   </div>
 </section>
@@ -523,7 +564,7 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
       </div>
       <div><h4>Shop</h4><a href="#shop">All Products</a><a href="#shop" onclick="setFilter('stationery')">Stationery</a><a href="#shop" onclick="setFilter('plushies')">Plushies</a><a href="#shop" onclick="setFilter('stickers')">Stickers</a><a href="#bundles">Gift Bundles</a></div>
       <div><h4>Help</h4><a href="#faq">FAQ</a><a href="#faq">Shipping & COD</a><a href="#faq">Returns</a><a href="#top">Contact Us</a></div>
-      <div><h4>Get Cute Offers 💌</h4><p>Join our list for new launches, sales & a welcome discount.</p><form class="newsletter" onsubmit="event.preventDefault();showToast('🎉 Welcome to the Kawaii family! Check your inbox for 10% off.');this.reset()"><input type="email" required placeholder="Your email address" aria-label="Email address"><button class="btn btn-primary btn-sm" type="submit">Join</button></form><p style="margin-top:14px">📧 <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="93fbf6fffffcd3f8f2e4f2faf8e6e7e7fabdfafd">[email&#160;protected]</a><br>📱 WhatsApp: +91 98765 43210<br>📍 Kerala, India</p></div>
+      <div><h4>Get Cute Offers 💌</h4><p>Join our list for new launches, sales & a welcome discount.</p><form class="newsletter" onsubmit="event.preventDefault();showToast('🎉 Welcome to the Kawaii family! Check your inbox for 10% off.');this.reset()"><input type="email" required placeholder="Your email address" aria-label="Email address"><button class="btn btn-primary btn-sm" type="submit">Join</button></form><p style="margin-top:14px">📧 <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="0169646d6d6e416a607660686a747575682f686f">[email&#160;protected]</a><br>📱 WhatsApp: +91 98765 43210<br>📍 Kerala, India</p></div>
     </div>
     <div class="footer-bottom"><span>© 2026 Kawaii Kutti. All rights reserved. Made with 💖 for little dreamers.</span><span>Stationery & Cute Accessories &nbsp; <button class="owner-link" id="ownerSignin">🔐 Owner</button></span></div>
   </div>
@@ -532,8 +573,41 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
 
 
 
+
+<!-- BUNDLE EDITOR MODAL -->
+<div class="modal" id="bundleModal" role="dialog" aria-modal="true" aria-labelledby="bundleEditorTitle">
+  <div class="modal-card modal-wrap">
+    <button class="close-x" onclick="closeBundleEditor()" aria-label="Close">✕</button>
+    <span class="eyebrow">Owner • Bundle Editor</span>
+    <h3 id="bundleEditorTitle">🎁 Edit your bundles</h3>
+    <p style="color:var(--muted)">Create custom gift bundles. They're saved on <b>this browser</b> — for permanent, sitewide bundles press <b>📋 Copy JS</b> and paste the line into the file (or tell me the packs and I'll add them).</p>
+    <div id="bundleList" style="display:grid;gap:10px;margin:14px 0"></div>
+    <form class="form-grid" id="bundleForm">
+      <input type="hidden" id="bId">
+      <label>Bundle Name *<input type="text" id="bName" required placeholder="🌈 Birthday Blast"></label>
+      <label>Small Line<input type="text" id="bSub" placeholder="Perfect first order"></label>
+      <div class="form-row">
+        <label>Price (₹) *<input type="number" id="bPrice" required min="1" placeholder="499"></label>
+        <label>MRP / value (₹)<input type="number" id="bOld" min="0" placeholder="699 (optional)"></label>
+      </div>
+      <label>Highlight
+        <select id="bBadge"><option value="">None</option><option value="popular">⭐ Most Popular</option></select>
+      </label>
+      <label>What's inside (one item per line)<textarea id="bFeatures" rows="5" placeholder="6 Rainbow Gel Pens&#10;1 Cute Notebook&#10;1 Sticker Pack&#10;Free gift card"></textarea></label>
+      <div class="modal-actions">
+        <button type="submit" class="btn btn-primary">✅ Save Bundle</button>
+        <button type="button" class="btn btn-white" onclick="resetBundleForm()">Clear form</button>
+      </div>
+    </form>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn btn-white btn-sm" onclick="copyBundlesJS()">📋 Copy JS (permanent)</button>
+      <button class="btn btn-white btn-sm" onclick="resetBundles()" style="color:#D63384">↺ Reset to empty</button>
+    </div>
+  </div>
+</div>
+
 <!-- CART DRAWER -->
-<div class="overlay" id="overlay" onclick="toggleCart(false);closeModal()"></div>
+<div class="overlay" id="overlay" onclick="toggleCart(false);closeModal();closeBundleEditor()"></div>
 <aside class="drawer" id="cartDrawer" aria-label="Shopping cart">
   <div class="drawer-head"><h3>🛒 Your Cart <span id="drawerCount" style="color:var(--pink)"></span></h3><button class="icon-btn" onclick="toggleCart(false)" aria-label="Close cart">✕</button></div>
   <div class="drawer-body" id="cartBody"></div>
@@ -660,6 +734,45 @@ const PRODUCTS = [
 ];
 /* ============ END OF EDITABLE PRODUCTS ============ */
 
+/* ===== EDIT YOUR BUNDLES HERE — permanent packs live in this array ===== */
+const DEFAULT_BUNDLES = []; // e.g. {name:"🌈 Birthday Blast", sub:"Perfect first order", price:499, old:699, badge:"popular", features:["6 Rainbow Gel Pens","1 Cute Notebook"]},
+/* =============================================================== */
+let bundles = [];
+try{ const saved = localStorage.getItem("kk_bundles"); bundles = saved ? JSON.parse(saved) : [...DEFAULT_BUNDLES]; }catch(e){ bundles = [...DEFAULT_BUNDLES]; }
+function saveBundles(){ try{ localStorage.setItem("kk_bundles", JSON.stringify(bundles)); }catch(e){} }
+function esc(x){ return String(x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function bundleCard(b,i){
+  const pop = b.badge === "popular";
+  const feats = (b.features||[]).map(f=>`<li>${esc(f)}</li>`).join("");
+  return `<div class="price-card reveal visible ${pop?"popular":""}">
+    ${pop?'<span class="pop-tag">⭐ MOST POPULAR</span>':""}
+    <h3>${esc(b.name)}</h3><p style="${pop?"opacity:.8":"color:var(--muted)"};font-weight:700">${esc(b.sub||"")}</p>
+    <div class="amt">${fmt(b.price)} ${b.old?`<small>${fmt(b.old)} value</small>`:""}</div>
+    <ul>${feats || "<li>Curated with love</li>"}</ul>
+    <button class="btn ${pop?"btn-primary":"btn-white"}" onclick="addBundleByIndex(${i})">Add Bundle to Cart</button>
+  </div>`;
+}
+function renderBundles(){
+  const sec = document.getElementById("bundles");
+  if(!sec) return;
+  const grid = document.getElementById("bundleGrid");
+  const owner = document.body.classList.contains("owner");
+  if(!bundles.length && !owner){ sec.style.display = "none"; grid.innerHTML = ""; return; }
+  sec.style.display = "";
+  if(!bundles.length){
+    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:40px 20px;color:var(--muted)"><div style="font-size:3rem">🎁</div><b style="color:var(--ink)">No bundles yet</b><br>Tap <b>Edit Bundles</b> above to create your first pack.</div>`;
+    return;
+  }
+  grid.innerHTML = bundles.map((b,i)=>bundleCard(b,i)).join("");
+}
+function addBundleByIndex(i){
+  const b = bundles[i]; if(!b) return;
+  const id = 9000 + i;
+  const ex = cart.find(x=>x.id===id);
+  if(ex) ex.qty++; else cart.push({id, name:b.name, price:b.price, emoji:"🎁", image:"", qty:1});
+  saveCart(); renderCart(); toggleCart(true); showToast("🎁 "+b.name+" added to cart!");
+}
+
 const GRADS = ["linear-gradient(135deg,#FFE0EF,#FFF0F7)","linear-gradient(135deg,#EDE9FE,#F5F3FF)","linear-gradient(135deg,#FFF3C4,#FFFBEB)","linear-gradient(135deg,#D1FAE5,#ECFDF5)","linear-gradient(135deg,#FFE4E6,#FFF1F2)","linear-gradient(135deg,#DBEAFE,#EFF6FF)"];
 const CAT_LABEL = {stationery:"Stationery",plushies:"Plushies",accessories:"Accessories",stickers:"Stickers",bags:"Bags",school:"School"};
 let custom = [];
@@ -725,12 +838,6 @@ function addToCart(id,btn){
   saveCart(); renderCart();
   if(btn){ const old=btn.innerHTML; btn.classList.add("added"); btn.innerHTML="✅ Added!"; setTimeout(()=>{btn.classList.remove("added");btn.innerHTML=old;},1200); }
   showToast("🛒 "+p.name+" added to cart!");
-}
-function addBundle(name,price){
-  const id=9000+price;
-  const ex=cart.find(x=>x.id===id);
-  if(ex) ex.qty++; else cart.push({id,name,price,emoji:"🎁",image:"",qty:1});
-  saveCart(); renderCart(); toggleCart(true); showToast("🎁 "+name+" added to cart!");
 }
 function renderCart(){
   const body=document.getElementById("cartBody");
@@ -815,11 +922,11 @@ const io=new IntersectionObserver(es=>es.forEach(en=>{ if(en.isIntersecting){ en
 document.querySelectorAll(".reveal").forEach(el=>io.observe(el));
 
 /* Esc closes */
-document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeModal(); toggleCart(false); } });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeModal(); closeBundleEditor(); toggleCart(false); } });
 
 
-render(); renderCart();
+render(); renderCart(); renderBundles();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a65834dfea3ec91f',t:'MTc5NjUyNzc2OQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a65834dfea3ec91f',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6587ad21982118e',t:'MTc5NjUzMDYzNA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6587ad21982118e',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
