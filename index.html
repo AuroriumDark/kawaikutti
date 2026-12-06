@@ -600,7 +600,7 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
       <button class="btn btn-white btn-sm" onclick="exportCustomJS()">📋 Copy my products (JS)</button>
       <button class="btn btn-white btn-sm" onclick="clearCustomCache()" style="color:#D63384">🧹 Clear local products</button>
     </div>
-    <p style="color:var(--muted);font-size:.78rem;font-weight:700;margin-top:8px">Add/edit/delete here updates the <b>LIVE shop</b> for every visitor on every device. If connection drops, it saves on this device — tap <b>🚀 Publish</b> later to push those online.</p>
+    <p style="color:var(--muted);font-size:.78rem;font-weight:700;margin-top:8px">Add/edit/delete here updates the <b>LIVE shop</b> for every visitor on every device. If saving fails, you'll get a red error and NOTHING is stored — fix the connection and it goes straight to the live shop.</p>
   </div>
 </div>
 
@@ -638,7 +638,7 @@ function consumeGoogleRedirect(){
     if(ok){
       OWNER = true; sessionStorage.setItem("kk_owner","1");
       sessionStorage.setItem("kk_id", m[1]);
-      sbSignIn(m[1], sessionStorage.getItem("kk_nonce")).catch(e=>showToast("⚠️ Owner tools work, but the live shop couldn't be reached — your next save may stay on this device."));
+      sbSignIn(m[1], sessionStorage.getItem("kk_nonce")).then(()=>showToast("👑 Owner mode ON — every change goes live worldwide.")).catch(e=>showToast("⚠️ " + (e && e.message || e), 9000));
     }
     return ok;
   }catch(e){ return false; }
@@ -691,12 +691,24 @@ async function sbFetch(path, opts){
   return res;
 }
 async function sbSignIn(idToken, nonce){
-  const res = await fetch(SB_URL + "/auth/v1/token?grant_type=id_token", {method:"POST", headers:{apikey:SB_KEY,"Content-Type":"application/json"}, body:JSON.stringify({provider:"google", id_token:idToken, nonce:nonce})});
-  if(!res.ok){ throw new Error("Sign-in to the online shop failed (" + res.status + ")"); }
-  const j = await res.json();
-  sbAccess = j.access_token; sbRefresh = j.refresh_token || "";
-  sessionStorage.setItem("kk_sb_token", sbAccess); sessionStorage.setItem("kk_sb_refresh", sbRefresh);
-  return j;
+  const attempts = [
+    {provider:"google", id_token:idToken, nonce:nonce||undefined},
+    {provider:"google", id_token:idToken}
+  ];
+  let lastDetail = "?";
+  for(const body of attempts){
+    try{
+      const res = await fetch(SB_URL + "/auth/v1/token?grant_type=id_token", {method:"POST", headers:{apikey:SB_KEY,"Content-Type":"application/json"}, body:JSON.stringify(body)});
+      if(res.ok){
+        const j = await res.json();
+        sbAccess = j.access_token; sbRefresh = j.refresh_token || "";
+        sessionStorage.setItem("kk_sb_token", sbAccess); sessionStorage.setItem("kk_sb_refresh", sbRefresh);
+        return j;
+      }
+      lastDetail = res.status + " " + (await res.text()).slice(0,160);
+    }catch(e){ lastDetail = String(e && e.message || e).slice(0,160); }
+  }
+  throw new Error("Online-shop sign-in failed: " + lastDetail);
 }
 async function sbGet(table){
   try{ const res = await sbFetch("/rest/v1/" + table + "?select=*&order=id.asc"); if(!res.ok) return null; return await res.json(); }catch(e){ return null; }
@@ -709,7 +721,7 @@ function mapBundleRow(r){
 }
 async function loadShopData(){
   const [p, b] = await Promise.all([sbGet("products"), sbGet("bundles")]);
-  if(p === null && b === null){ showToast("⚠️ Online shop unreachable — showing what's saved on this device."); return; }
+  if(p === null && b === null){ showToast("⚠️ Couldn't reach the online shop — please hard-refresh the page."); return; }
   dbProducts = (p||[]).map(mapProductRow);
   dbBundles  = (b||[]).map(mapBundleRow);
   bundles = [...dbBundles];
@@ -938,13 +950,17 @@ document.getElementById("addForm").addEventListener("submit",async e=>{
   const badge=document.getElementById("fBadge").value.trim();
   if(!name||!price){ showToast("Please enter name & price."); return; }
   const row={name,price,old:old>price?old:0,cat,emoji,image:uploadedImg||"",badge};
-  let wentOnline=false;
-  try{ const ins=await sbInsert("products",row); dbProducts.push(mapProductRow(ins)); wentOnline=true; }
-  catch(err){ custom.unshift({id:1000+Date.now(),name,price,old:old>price?old:0,cat,emoji,badge,rating:5.0,reviews:0,image:uploadedImg||""}); saveCustom(); }
+  try{
+    const ins=await sbInsert("products",row);
+    dbProducts.push(mapProductRow(ins));
+  }catch(err){
+    showToast("❌ Couldn't reach the online shop — " + String(err && err.message || err).slice(0,120), 9000);
+    return; // keep the modal open; NOTHING is saved anywhere
+  }
   uploadedImg=""; e.target.reset(); document.getElementById("previewImg").style.display="none";
   closeModal(); setFilter("all"); render();
   document.getElementById("shop").scrollIntoView({behavior:"smooth"});
-  showToast(wentOnline ? "🎉 "+name+" is LIVE on the site!" : "⚠️ Online shop unreachable — saved on this device only.");
+  showToast("🎉 "+name+" is LIVE on the site!");
 });
 
 function exportCustomJS(){
@@ -1036,11 +1052,11 @@ document.getElementById("bundleForm").addEventListener("submit", async e=>{
   try{
     if(id === ""){ await sbInsert("bundles", b); } else { await sbUpdate("bundles", parseInt(id,10), b); }
     await loadShopData();
-    showToast("🎁 Bundle is LIVE on the site!");
   }catch(err){
-    bundles.push(b); saveBundles();
-    showToast("⚠️ Online shop unreachable — saved on this device only.");
+    showToast("❌ Couldn't reach the online shop — " + String(err && err.message || err).slice(0,120), 9000);
+    return; // keep the form as-is; NOTHING is saved
   }
+  showToast("🎁 Bundle is LIVE on the site!");
   renderBundles(); renderBundleList(); resetBundleForm();
 });
 function copyBundlesJS(){
@@ -1094,6 +1110,6 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeModal(); clo
   updatePublishBtn();
 })();
 </script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a658d82acb8e1192',t:'MTc5NjUzNDQ1OA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a658d82acb8e1192',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a658df266cb3118e',t:'MTc5NjUzNDc0NA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a658df266cb3118e',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+</body>
 </html>
