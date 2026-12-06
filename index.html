@@ -506,8 +506,8 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
         <p style="margin-top:16px;max-width:320px">Premium kawaii stationery & cute accessories for kids. Safe, colourful and made with love in India.</p>
       </div>
       <div><h4>Shop</h4><a href="#shop">All Products</a><a href="#shop" onclick="setFilter('stationery')">Stationery</a><a href="#shop" onclick="setFilter('plushies')">Plushies</a><a href="#shop" onclick="setFilter('stickers')">Stickers</a><a href="#bundles">Gift Bundles</a></div>
-      <div><h4>Help</h4><a href="#faq">FAQ</a><a href="#faq">Shipping & COD</a><a href="#faq">Returns</a><a href="#top">Contact Us</a></div>
-      <div><h4>Get Cute Offers 💌</h4><p>Join our list for new launches, sales & a welcome discount.</p><form class="newsletter" onsubmit="event.preventDefault();showToast('🎉 Welcome to the Kawaii family! Check your inbox for 10% off.');this.reset()"><input type="email" required placeholder="Your email address" aria-label="Email address"><button class="btn btn-primary btn-sm" type="submit">Join</button></form><p style="margin-top:14px">📧 <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="bcd4d9d0d0d3fcd7ddcbddd5d7c9c8c8d592d5d2">[email&#160;protected]</a><br>📱 WhatsApp: +91 98765 43210<br>📍 Kerala, India</p></div>
+      <div><h4>Help</h4><a href="#faq">FAQ</a><a href="#faq">Shipping & COD</a><a href="#faq">Returns</a><a href="https://www.instagram.com/kawaikutti" target="_blank" rel="noopener">Contact Us</a></div>
+      <div><h4>Get Cute Offers 💌</h4><p>Join our list for new launches, sales & a welcome discount.</p><form class="newsletter" onsubmit="event.preventDefault();showToast('🎉 Welcome to the Kawaii family! Check your inbox for 10% off.');this.reset()"><input type="email" required placeholder="Your email address" aria-label="Email address"><button class="btn btn-primary btn-sm" type="submit">Join</button></form><p style="margin-top:14px">📧 <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="3e555f495f57554b4a4a47515858575d575f527e59535f5752105d5153">[email&#160;protected]</a><br>📍 Tvm, Kerala, India</p></div>
     </div>
     <div class="footer-bottom"><span>© 2026 Kawaii Kutti. All rights reserved. Made with 💖 for little dreamers.</span><span>Stationery & Cute Accessories &nbsp; <button class="owner-link" id="ownerSignin">🔐 Owner</button></span></div>
   </div>
@@ -557,7 +557,7 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
   <div class="drawer-foot">
     <div class="total-row"><span>Total</span><span id="cartTotal">₹0</span></div>
     <p style="color:var(--muted);font-size:.88rem;font-weight:700;margin-bottom:12px" id="shipNote">🎁 Free mystery gift on your 5th order!</p>
-    <button class="btn btn-primary" style="width:100%" onclick="checkout()">💬 Order on WhatsApp</button>
+    <button class="btn btn-primary" style="width:100%" onclick="checkout()">💬 Order in Insta</button>
     <button class="btn btn-white" style="width:100%;margin-top:10px" onclick="toggleCart(false)">Continue Shopping</button>
   </div>
 </aside>
@@ -807,9 +807,19 @@ function toggleCart(open){
 function checkout(){
   if(!cart.length){ showToast("Your cart is empty — add something cute first! 🛒"); return; }
   const total=cart.reduce((s,x)=>s+x.price*x.qty,0);
-  let msg="Hi Kawaii Kutti! 💖 I want to order:%0A%0A"+cart.map(x=>`• ${x.name} x${x.qty} — ${fmt(x.price*x.qty)}`).join("%0A")+"%0A%0ATotal: "+fmt(total)+"%0A%0AName:%0AAddress:";
-  window.open("https://wa.me/919876543210?text="+msg,"_blank");
-  showToast("💬 Opening WhatsApp to place your order...");
+  const list = cart.map(x=>`• ${x.name} x${x.qty} — ${fmt(x.price*x.qty)}`).join("\n");
+  const msg = `Hi Kawaikutti! 💖 I want to order:\n\n${list}\n\nTotal: ${fmt(total)}\nName:\nAddress:`;
+  const openDM = ()=>window.open("https://www.instagram.com/kawaikutti?dmpr=MWhrZGYwbmd6ajJkeA==","_blank","noopener");
+  const copied = ok => { showToast(ok ? "📋 Order list copied — paste it in the Instagram DM!" : "Instagram DM opened — please type your items there."); openDM(); };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(msg).then(()=>copied(true)).catch(()=>copied(false));
+  }else{
+    try{
+      const ta=document.createElement("textarea"); ta.value=msg; ta.style.cssText="position:fixed;opacity:0";
+      document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
+      copied(true);
+    }catch(e){ copied(false); }
+  }
 }
 function deleteCustom(id){ custom=custom.filter(x=>x.id!==id); saveCustom(); render(); showToast("🗑️ Product deleted."); }
 
@@ -929,5 +939,5 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeModal(); clo
 render(); renderCart(); renderBundles();
 </script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6587e79bbda1191',t:'MTc5NjUzMDc4NA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6587e79bbda1191',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a65895fb7f71118e',t:'MTc5NjUzMTc0Nw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a65895fb7f71118e',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
