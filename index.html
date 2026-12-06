@@ -523,7 +523,7 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
     <button class="close-x" onclick="closeBundleEditor()" aria-label="Close">✕</button>
     <span class="eyebrow">Owner • Bundle Editor</span>
     <h3 id="bundleEditorTitle">🎁 Edit your bundles</h3>
-    <p style="color:var(--muted)">Create custom gift bundles. They're saved on <b>this browser</b> — for permanent, sitewide bundles press <b>📋 Copy JS</b> and paste the line into the file (or tell me the packs and I'll add them).</p>
+    <p style="color:var(--muted)">Bundles save to the <b>LIVE shop</b> for every visitor on every device. (📋 Copy JS stays as a backup export.)</p>
     <div id="bundleList" style="display:grid;gap:10px;margin:14px 0"></div>
     <form class="form-grid" id="bundleForm">
       <input type="hidden" id="bId">
@@ -595,6 +595,12 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
         <button type="button" class="btn btn-white" onclick="closeModal()">Cancel</button>
       </div>
     </form>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+      <button class="btn btn-dark btn-sm" id="publishLocalBtn" onclick="publishLocalData()" style="display:none;width:100%">🚀 Publish my local products & packs (everyone can see them)</button>
+      <button class="btn btn-white btn-sm" onclick="exportCustomJS()">📋 Copy my products (JS)</button>
+      <button class="btn btn-white btn-sm" onclick="clearCustomCache()" style="color:#D63384">🧹 Clear local products</button>
+    </div>
+    <p style="color:var(--muted);font-size:.78rem;font-weight:700;margin-top:8px">Add/edit/delete here updates the <b>LIVE shop</b> for every visitor on every device. If connection drops, it saves on this device — tap <b>🚀 Publish</b> later to push those online.</p>
   </div>
 </div>
 
@@ -629,7 +635,11 @@ function consumeGoogleRedirect(){
                (p.email||"").toLowerCase() === OWNER_EMAIL.toLowerCase() &&
                (p.email_verified === true || p.email_verified === "true") &&
                p.nonce === sessionStorage.getItem("kk_nonce");
-    if(ok){ OWNER = true; sessionStorage.setItem("kk_owner","1"); }
+    if(ok){
+      OWNER = true; sessionStorage.setItem("kk_owner","1");
+      sessionStorage.setItem("kk_id", m[1]);
+      sbSignIn(m[1], sessionStorage.getItem("kk_nonce")).catch(e=>showToast("⚠️ Owner tools work, but the live shop couldn't be reached — your next save may stay on this device."));
+    }
     return ok;
   }catch(e){ return false; }
 }
@@ -654,6 +664,71 @@ function openGoogleLogin(){
   }
 }
 document.getElementById("ownerSignin").addEventListener("click", openGoogleLogin);
+
+/* ===== ONLINE SHOP (Supabase) — products & bundles sync live for everyone ===== */
+const SB_URL = "https://ncuokrekjlhrezavbsgj.supabase.co";
+const SB_KEY = "sb_publishable__t79PGhR1f6ccuF2wSDQVg_ieEfrdA4";
+let sbAccess = sessionStorage.getItem("kk_sb_token") || null;
+let sbRefresh = sessionStorage.getItem("kk_sb_refresh") || null;
+
+async function sbFetch(path, opts){
+  opts = opts || {};
+  const headers = Object.assign({"apikey":SB_KEY,"Content-Type":"application/json"}, opts.headers||{});
+  headers["Authorization"] = "Bearer " + (opts.useToken && sbAccess ? sbAccess : SB_KEY);
+  let res = await fetch(SB_URL + path, {method:opts.method||"GET", headers, body:opts.body!==undefined?JSON.stringify(opts.body):undefined});
+  if(res.status === 401 && opts.useToken && sbRefresh){
+    try{
+      const r = await fetch(SB_URL + "/auth/v1/token?grant_type=refresh_token", {method:"POST", headers:{apikey:SB_KEY,"Content-Type":"application/json"}, body:JSON.stringify({refresh_token:sbRefresh})});
+      const j = await r.json();
+      if(j.access_token){
+        sbAccess = j.access_token; sbRefresh = j.refresh_token || sbRefresh;
+        sessionStorage.setItem("kk_sb_token", sbAccess); sessionStorage.setItem("kk_sb_refresh", sbRefresh||"");
+        headers["Authorization"] = "Bearer " + sbAccess;
+        res = await fetch(SB_URL + path, {method:opts.method||"GET", headers, body:opts.body!==undefined?JSON.stringify(opts.body):undefined});
+      }
+    }catch(e){}
+  }
+  return res;
+}
+async function sbSignIn(idToken, nonce){
+  const res = await fetch(SB_URL + "/auth/v1/token?grant_type=id_token", {method:"POST", headers:{apikey:SB_KEY,"Content-Type":"application/json"}, body:JSON.stringify({provider:"google", id_token:idToken, nonce:nonce})});
+  if(!res.ok){ throw new Error("Sign-in to the online shop failed (" + res.status + ")"); }
+  const j = await res.json();
+  sbAccess = j.access_token; sbRefresh = j.refresh_token || "";
+  sessionStorage.setItem("kk_sb_token", sbAccess); sessionStorage.setItem("kk_sb_refresh", sbRefresh);
+  return j;
+}
+async function sbGet(table){
+  try{ const res = await sbFetch("/rest/v1/" + table + "?select=*&order=id.asc"); if(!res.ok) return null; return await res.json(); }catch(e){ return null; }
+}
+function mapProductRow(r){
+  return {id:1000000 + Number(r.id), _dbId:Number(r.id), name:r.name, price:r.price, old:r.old||0, cat:r.cat||"stationery", emoji:r.emoji||"🖊️", image:r.image||"", badge:r.badge||"", rating:0, reviews:0};
+}
+function mapBundleRow(r){
+  return {_dbId:Number(r.id), name:r.name, sub:r.sub||"", price:r.price, old:r.old||0, badge:r.badge||"", features:Array.isArray(r.features)?r.features:[]};
+}
+async function loadShopData(){
+  const [p, b] = await Promise.all([sbGet("products"), sbGet("bundles")]);
+  if(p === null && b === null){ showToast("⚠️ Online shop unreachable — showing what's saved on this device."); return; }
+  dbProducts = (p||[]).map(mapProductRow);
+  dbBundles  = (b||[]).map(mapBundleRow);
+  bundles = [...dbBundles];
+}
+async function sbInsert(table, row){
+  const res = await sbFetch("/rest/v1/" + table, {method:"POST", useToken:true, body:row, headers:{"Prefer":"return=representation"}});
+  if(!res.ok) throw new Error("Save failed (" + res.status + ")");
+  const j = await res.json();
+  return Array.isArray(j) ? j[0] : j;
+}
+async function sbUpdate(table, _dbId, row){
+  const res = await sbFetch("/rest/v1/" + table + "?id=eq." + _dbId, {method:"PATCH", useToken:true, body:row, headers:{"Prefer":"return=representation"}});
+  if(!res.ok) throw new Error("Update failed (" + res.status + ")");
+}
+async function sbDelete(table, _dbId){
+  const res = await sbFetch("/rest/v1/" + table + "?id=eq." + _dbId, {method:"DELETE", useToken:true});
+  if(!res.ok) throw new Error("Delete failed (" + res.status + ")");
+}
+let dbProducts = [], dbBundles = [];
 
 /* ============================================================
    ★★★  EDIT YOUR PRODUCTS HERE  ★★★
@@ -728,7 +803,7 @@ try{ cart = JSON.parse(localStorage.getItem("kk_cart")||"[]"); }catch(e){ cart=[
 let activeCat="all", searchQ="", sortBy="popular", uploadedImg="";
 const grid=document.getElementById("productGrid"), countEl=document.getElementById("productCount");
 
-function allProducts(){ return [...custom, ...PRODUCTS]; }
+function allProducts(){ return [...dbProducts, ...custom, ...PRODUCTS]; }
 function saveCustom(){ try{ localStorage.setItem("kk_custom", JSON.stringify(custom)); }catch(e){} }
 function saveCart(){ try{ localStorage.setItem("kk_cart", JSON.stringify(cart)); }catch(e){} }
 function fmt(n){ return "₹"+Number(n).toLocaleString("en-IN"); }
@@ -824,7 +899,14 @@ function checkout(){
     }catch(e){ copied(false); }
   }
 }
-function deleteCustom(id){ custom=custom.filter(x=>x.id!==id); saveCustom(); render(); showToast("🗑️ Product deleted."); }
+function deleteCustom(id){
+  const p = allProducts().find(x=>x.id===id);
+  if(p && p._dbId){
+    sbDelete("products", p._dbId).then(()=>{ dbProducts = dbProducts.filter(x=>x._dbId!==p._dbId); render(); showToast("🗑️ Removed from the live shop."); })
+      .catch(()=>showToast("⚠️ Couldn't delete — check your connection.")); return;
+  }
+  custom=custom.filter(x=>x.id!==id); saveCustom(); render(); showToast("🗑️ Product deleted on this device.");
+}
 
 /* Add Product */
 function openAddModal(){ document.getElementById("addModal").classList.add("show"); document.getElementById("overlay").classList.add("show"); document.getElementById("fName").focus(); }
@@ -832,10 +914,21 @@ function closeModal(){ document.getElementById("addModal").classList.remove("sho
 document.getElementById("fFile").addEventListener("change",e=>{
   const f=e.target.files[0]; if(!f) return;
   const r=new FileReader();
-  r.onload=ev=>{ uploadedImg=ev.target.result; const img=document.getElementById("previewImg"); img.src=uploadedImg; img.style.display="block"; };
+  r.onload=ev=>{
+    const i=new Image();
+    i.onload=()=>{
+      const sc=Math.min(1, 900/Math.max(i.width,i.height));
+      const c=document.createElement("canvas"); c.width=Math.max(1,Math.round(i.width*sc)); c.height=Math.max(1,Math.round(i.height*sc));
+      c.getContext("2d").drawImage(i,0,0,c.width,c.height);
+      uploadedImg=c.toDataURL("image/jpeg",0.85);
+      const img=document.getElementById("previewImg"); img.src=uploadedImg; img.style.display="block";
+    };
+    i.onerror=()=>{ uploadedImg=ev.target.result; const img=document.getElementById("previewImg"); img.src=uploadedImg; img.style.display="block"; };
+    i.src=ev.target.result;
+  };
   r.readAsDataURL(f);
 });
-document.getElementById("addForm").addEventListener("submit",e=>{
+document.getElementById("addForm").addEventListener("submit",async e=>{
   e.preventDefault();
   const name=document.getElementById("fName").value.trim();
   const price=parseInt(document.getElementById("fPrice").value,10);
@@ -844,12 +937,54 @@ document.getElementById("addForm").addEventListener("submit",e=>{
   const emoji=document.getElementById("fEmoji").value.trim()||"✨";
   const badge=document.getElementById("fBadge").value.trim();
   if(!name||!price){ showToast("Please enter name & price."); return; }
-  custom.unshift({id:1000+Date.now(),name,price,old:old>price?old:0,cat,emoji,badge,rating:5.0,reviews:0,image:uploadedImg||""});
-  saveCustom(); uploadedImg=""; e.target.reset(); document.getElementById("previewImg").style.display="none";
+  const row={name,price,old:old>price?old:0,cat,emoji,image:uploadedImg||"",badge};
+  let wentOnline=false;
+  try{ const ins=await sbInsert("products",row); dbProducts.push(mapProductRow(ins)); wentOnline=true; }
+  catch(err){ custom.unshift({id:1000+Date.now(),name,price,old:old>price?old:0,cat,emoji,badge,rating:5.0,reviews:0,image:uploadedImg||""}); saveCustom(); }
+  uploadedImg=""; e.target.reset(); document.getElementById("previewImg").style.display="none";
   closeModal(); setFilter("all"); render();
   document.getElementById("shop").scrollIntoView({behavior:"smooth"});
-  showToast("🎉 "+name+" added to your shop!");
+  showToast(wentOnline ? "🎉 "+name+" is LIVE on the site!" : "⚠️ Online shop unreachable — saved on this device only.");
 });
+
+function exportCustomJS(){
+  const data = custom.map(p=>({id:null,name:p.name,price:p.price,old:p.old||0,cat:p.cat,emoji:p.emoji||"🖊️",image:p.image||"",badge:p.badge||""}));
+  const out = "const CUSTOM_PRODUCTS = " + JSON.stringify(data, null, 2) + ";";
+  const done = ()=>showToast("📋 Copied — that's a backup of your local products.");
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(out).then(done).catch(()=>fallbackCopy(out, done));
+  else fallbackCopy(out, done);
+}
+function fallbackCopy(out, done){
+  const ta=document.createElement("textarea"); ta.value=out; ta.style.cssText="position:fixed;opacity:0";
+  document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); }catch(e){} document.body.removeChild(ta); done();
+}
+async function publishLocalData(){
+  let localBundles=[]; try{ localBundles=JSON.parse(localStorage.getItem("kk_bundles")||"[]"); }catch(e){}
+  let movedP=0, failed=[];
+  for(const p of [...custom]){
+    try{ await sbInsert("products",{name:p.name,price:p.price,old:p.old||0,cat:p.cat||"stationery",emoji:p.emoji||"🖊️",image:p.image||"",badge:p.badge||""}); custom.splice(custom.indexOf(p),1); movedP++; }
+    catch(e){ failed.push(p.name); }
+  }
+  saveCustom();
+  let movedB=0;
+  for(const b of localBundles){
+    try{ await sbInsert("bundles",{name:b.name,sub:b.sub||"",price:b.price,old:b.old||0,badge:b.badge||"",features:b.features||[]}); movedB++; }
+    catch(e){ failed.push(b.name); }
+  }
+  if(!failed.length){ try{ localStorage.removeItem("kk_bundles"); }catch(e){} }
+  await loadShopData(); render(); renderBundles(); renderBundleList(); updatePublishBtn(); closeModal();
+  showToast(failed.length ? ("⚠️ Couldn't publish: " + failed.join(", ")) : ("🚀 Published " + movedP + " products & " + movedB + " bundles — LIVE everywhere!"));
+}
+function updatePublishBtn(){
+  const btn=document.getElementById("publishLocalBtn"); if(!btn) return;
+  let lb=0; try{ lb=JSON.parse(localStorage.getItem("kk_bundles")||"[]").length; }catch(e){}
+  btn.style.display = (custom.length || lb) ? "block" : "none";
+}
+function clearCustomCache(){
+  if(!custom.length){ showToast("No local products on this device."); return; }
+  custom = []; saveCustom(); render();
+  showToast("🧹 Local products cleared. (Sitewide products baked into the file stay.)");
+}
 
 /* Bundle editor (owner) */
 const bundleModal = document.getElementById("bundleModal");
@@ -867,7 +1002,7 @@ function renderBundleList(){
 }
 function editBundle(i){
   const b = bundles[i]; if(!b) return;
-  document.getElementById("bId").value = i;
+  document.getElementById("bId").value = (b._dbId != null ? b._dbId : "");
   document.getElementById("bName").value = b.name;
   document.getElementById("bSub").value = b.sub||"";
   document.getElementById("bPrice").value = b.price;
@@ -876,11 +1011,17 @@ function editBundle(i){
   document.getElementById("bFeatures").value = (b.features||[]).join("\n");
   showToast("Editing: " + b.name);
 }
-function deleteBundle(i){
+async function deleteBundle(i){
+  const b = bundles[i]; if(!b) return;
+  if(b._dbId){
+    try{ await sbDelete("bundles", b._dbId); showToast("🗑️ Removed from the live shop."); }
+    catch(e){ showToast("⚠️ Couldn't delete — check your connection."); return; }
+    await loadShopData(); renderBundles(); renderBundleList(); resetBundleForm(); return;
+  }
   bundles.splice(i,1); saveBundles(); renderBundles(); renderBundleList(); resetBundleForm();
-  showToast("🗑️ Bundle removed.");
+  showToast("🗑️ Bundle removed on this device.");
 }
-document.getElementById("bundleForm").addEventListener("submit", e=>{
+document.getElementById("bundleForm").addEventListener("submit", async e=>{
   e.preventDefault();
   const id = document.getElementById("bId").value;
   const b = {
@@ -892,20 +1033,30 @@ document.getElementById("bundleForm").addEventListener("submit", e=>{
     features: document.getElementById("bFeatures").value.split("\n").map(x=>x.trim()).filter(Boolean)
   };
   if(!b.name || !b.price){ showToast("Name and price are required."); return; }
-  if(id === "") bundles.push(b); else bundles[parseInt(id,10)] = b;
-  saveBundles(); renderBundles(); renderBundleList(); resetBundleForm();
-  showToast("🎁 Bundle saved!");
+  try{
+    if(id === ""){ await sbInsert("bundles", b); } else { await sbUpdate("bundles", parseInt(id,10), b); }
+    await loadShopData();
+    showToast("🎁 Bundle is LIVE on the site!");
+  }catch(err){
+    bundles.push(b); saveBundles();
+    showToast("⚠️ Online shop unreachable — saved on this device only.");
+  }
+  renderBundles(); renderBundleList(); resetBundleForm();
 });
 function copyBundlesJS(){
-  const out = "const DEFAULT_BUNDLES = " + JSON.stringify(bundles, null, 2) + ";";
+  const out = "const DEFAULT_BUNDLES = " + JSON.stringify(bundles.map(b=>({name:b.name, sub:b.sub||"", price:b.price, old:b.old||0, badge:b.badge||"", features:b.features||[]})), null, 2) + ";";
   const done = ()=>showToast("📋 Copied! Paste over the DEFAULT_BUNDLES line in the file & push to GitHub.");
   if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(out).then(done).catch(done);
   else { const ta=document.createElement("textarea"); ta.value=out; document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); }catch(e){} document.body.removeChild(ta); done(); }
 }
-function resetBundles(){
+async function resetBundles(){
   if(!bundles.length){ showToast("Already empty."); return; }
-  bundles = []; saveBundles(); renderBundles(); renderBundleList(); resetBundleForm();
-  showToast("↺ Bundles reset to empty.");
+  if(!confirm("Remove ALL bundles from the LIVE shop — for every visitor on every device?")) return;
+  const failed=[];
+  for(const b of bundles){ if(b._dbId){ try{ await sbDelete("bundles", b._dbId); }catch(e){ failed.push(b.name); } } }
+  bundles = []; try{ localStorage.removeItem("kk_bundles"); }catch(e){}
+  renderBundles(); renderBundleList(); resetBundleForm();
+  showToast(failed.length ? "⚠️ Couldn't remove: " + failed.join(", ") : "↺ Bundles removed from the live shop.");
 }
 
 
@@ -937,10 +1088,12 @@ document.querySelectorAll(".reveal").forEach(el=>io.observe(el));
 
 /* Esc closes */
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeModal(); closeBundleEditor(); toggleCart(false); } });
-
-
-render(); renderCart(); renderBundles();
+(async function boot(){
+  try{ await loadShopData(); }catch(e){}
+  try{ render(); renderCart(); renderBundles(); }catch(e){ console.log("render error", e); }
+  updatePublishBtn();
+})();
 </script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a658a53aac65118e',t:'MTc5NjUzMjM3MQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a658a53aac65118e',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a658c331fe701191',t:'MTc5NjUzMzU5OQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a658c331fe701191',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
