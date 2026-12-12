@@ -577,6 +577,10 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
     </ol>
     <form class="form-grid" id="ghForm">
       <label>Repository (owner/name) *<input type="text" id="ghRepo" required placeholder="yourname/kawaii-kutti" autocomplete="off" spellcheck="false" aria-label="Repository owner and name"></label>
+      <div class="form-row">
+        <label>catalog.json path<input type="text" id="ghPath" placeholder="catalog.json (or public/catalog.json)" autocomplete="off" spellcheck="false" aria-label="Path to catalog.json in the repo"></label>
+        <label>Branch<input type="text" id="ghBranch" placeholder="main" autocomplete="off" spellcheck="false" aria-label="Git branch"></label>
+      </div>
       <label>GitHub token *<input type="password" id="ghToken" required placeholder="github_pat_..." autocomplete="off" aria-label="GitHub token"></label>
       <div class="modal-actions">
         <button type="submit" class="btn btn-primary">✅ Save &amp; connect</button>
@@ -616,6 +620,7 @@ body.calm .product:hover, body.calm .feature:hover, body.calm .step:hover, body.
     <div class="modal-actions">
       <button type="button" class="btn btn-primary" onclick="closeManager();openAddModal()">➕ Add New Product</button>
       <button type="button" class="btn btn-dark" onclick="handlePublishClick()">🚀 Publish Changes</button>
+      <button type="button" class="btn btn-white" onclick="reloadFromLive()">🔄 Reload from GitHub</button>
     </div>
     <div class="pm-note">💡 Items added from the site are saved to <b>catalog.json</b> in your GitHub repo (one-time GitHub connect needed). Static items in the HTML code can be edited but not deleted.</div>
   </div>
@@ -728,10 +733,21 @@ let shopCache = { products: [] };
 function hasGhToken(){ return !!(store.get("kk_gh_repo") && store.get("kk_gh_token")); }
 function ghHeaders(){ return { "Authorization": "Bearer " + store.get("kk_gh_token"), "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }; }
 async function loadShopData(){
+  let j = null;
+  /* 1st try: GitHub API directly when owner token exists — always fresh, bypasses CDN cache */
+  if(typeof hasGhToken === "function" && hasGhToken()){
+    try{
+      const r = await fetch(GITHUB_API + "/repos/" + store.get("kk_gh_repo") + "/contents/" + catalogPath().split("/").map(encodeURIComponent).join("/") + "?ref=" + (store.get("kk_gh_branch")||"main") + "&ts=" + Date.now(), {headers: ghHeaders(), cache:"no-store"});
+      if(r.ok){ const gj = await r.json(); if(gj && gj.content){ j = JSON.parse(decodeURIComponent(escape(atob(gj.content.replace(/\n/g,""))))); } }
+    }catch(e){ /* fall through to public fetch */ }
+  }
+  /* 2nd try: normal public fetch with cache-buster */
   try{
-    const r = await fetch("catalog.json?ts=" + Date.now(), {cache:"no-store"});
-    if(!r.ok) return;
-    const j = await r.json();
+    if(!j){
+      const r = await fetch("catalog.json?ts=" + Date.now() + "&v=" + Math.random().toString(36).slice(2), {cache:"no-store"});
+      if(!r.ok) return;
+      j = await r.json();
+    }
     const all = (j.products||[]);
     /* products published from the site (not marked static) */
     shopCache.products = all.filter(p=>!p.staticRef).map((p,i)=>({ id:1000000+i, name:String(p.name||""), price:+p.price||0, old:+p.old||0, cat:p.cat||"stationery", emoji:p.emoji||"🖊️", image:p.image||"", badge:p.badge||"", rating:0, reviews:0 }));
@@ -748,12 +764,22 @@ async function ghGetSha(path){
   if(!r.ok) throw new Error("GitHub " + r.status);
   const j = await r.json(); return j.sha || null;
 }
+/* Path of catalog.json inside the repo — configurable (e.g. "public/catalog.json" on some builds) */
+function catalogPath(){
+  return store.get("kk_gh_path") || "catalog.json";
+}
 function buildCatalog(){
+  const hidden = staticEdits.hidden || {};
+  /* live products = published ones + local custom, minus anything hidden/deleted */
+  const live = allProducts().filter(p=>!hidden[p.id]);
+  const rows = live.map(p=>({name:p.name, price:p.price, old:p.old||0, cat:p.cat||"stationery", emoji:p.emoji||"🖊️", image:p.image||"", badge:p.badge||"", modified:!!p.modified, staticRef:p.bref||undefined}));
+  /* KEEP tombstones for deleted static products so they stay deleted after publishing */
+  PRODUCTS.forEach(sp=>{ if(hidden[sp.id]) rows.push({name:sp.name, price:sp.price, old:sp.old||0, cat:sp.cat||"stationery", emoji:sp.emoji||"🖊️", image:sp.image||"", badge:sp.badge||"", staticRef:sp.id, deleted:true}); });
   return {
     version: 4,
     updated: new Date().toISOString(),
     order: (store.get("kk_order")||""),
-    products: allProducts().map(p=>({name:p.name, price:p.price, old:p.old||0, cat:p.cat||"stationery", emoji:p.emoji||"🖊️", image:p.image||"", badge:p.badge||"", modified:!!p.modified, staticRef:p.bref||undefined}))
+    products: rows
   };
 }
 /* static products from the HTML code, with owner edits/removals applied */
@@ -770,16 +796,24 @@ async function publishCatalog(){
   if(!hasGhToken()){ openGhConnect(); showToast("Connect GitHub once — it handles the live publish."); return false; }
   const repo = store.get("kk_gh_repo");
   try{
+    const path = catalogPath();
     const content = btoa(unescape(encodeURIComponent(JSON.stringify(buildCatalog(), null, 2))));
     let attempt = 0, done = false;
-    while(attempt < 2 && !done){
-      const sha = await ghGetSha("catalog.json");
-      const res = await fetch(GITHUB_API + "/repos/" + repo + "/contents/catalog.json", {method:"PUT", headers: Object.assign(ghHeaders(), {"Content-Type":"application/json"}), body: JSON.stringify({message:"update catalog via website 🛍", content: content, sha: sha || undefined})});
+    while(attempt < 3 && !done){
+      let sha = null;
+      try{ sha = await ghGetSha(path); }catch(e){ if(!/GitHub 404/.test(String(e.message))) throw e; }
+      const body = {message:"update catalog via website 🛍", content: content};
+      if(sha) body.sha = sha;
+      const res = await fetch(GITHUB_API + "/repos/" + repo + "/contents/" + path.split("/").map(encodeURIComponent).join("/"), {method:"PUT", headers: Object.assign(ghHeaders(), {"Content-Type":"application/json"}), body: JSON.stringify(body)});
       if(res.ok){ done = true; }
-      else if(res.status === 409 && attempt === 0){ attempt++; }
-      else { const t = await res.text(); throw new Error("GitHub " + res.status + ": " + t.slice(0,140)); }
+      else if((res.status === 409 || res.status === 422) && attempt < 2){ attempt++; await new Promise(r=>setTimeout(r, 800)); }
+      else { const t = await res.text(); throw new Error("GitHub " + res.status + ": " + t.slice(0,160)); }
     }
+    if(!done) throw new Error("GitHub conflict — catalog.json kept changing. Try Publish again.");
     showToast("🚀 Published! Live on the site in about a minute.");
+    /* sync local state with what was just written — prevents stale-cache overwrites later */
+    store.set("kk_last_publish", String(Date.now()));
+    await loadShopData(); render(); renderCart(); renderManager();
     return true;
   }catch(e){
     const msg = String(e && e.message || e);
@@ -814,7 +848,7 @@ async function handlePassSubmit(e){
   }
   else { showToast("👑 Welcome, owner! You're live-ready."); }
 }
-function openGhConnect(){ const m=document.getElementById("ghConnectModal"); m.classList.add("show"); document.getElementById("overlay").classList.add("show"); try{ document.getElementById("ghRepo").value = store.get("kk_gh_repo") || ""; document.getElementById("ghToken").value = ""; document.getElementById("ghTitle").textContent = hasGhToken() ? "🔗 Update your connection" : "🔗 Connect your website"; }catch(e){} document.getElementById("ghRepo").focus(); }
+function openGhConnect(){ const m=document.getElementById("ghConnectModal"); m.classList.add("show"); document.getElementById("overlay").classList.add("show"); try{ document.getElementById("ghRepo").value = store.get("kk_gh_repo") || ""; document.getElementById("ghPath").value = store.get("kk_gh_path") || ""; document.getElementById("ghBranch").value = store.get("kk_gh_branch") || ""; document.getElementById("ghToken").value = ""; document.getElementById("ghTitle").textContent = hasGhToken() ? "🔗 Update your connection" : "🔗 Connect your website"; }catch(e){} document.getElementById("ghRepo").focus(); }
 function closeGhConnect(){ const m=document.getElementById("ghConnectModal"); m.classList.remove("show"); if(!document.getElementById("cartDrawer").classList.contains("show") && !document.getElementById("addModal").classList.contains("show") && !document.getElementById("pdDrawer").classList.contains("show")) document.getElementById("overlay").classList.remove("show"); }
 async function handleGhConnectSubmit(e){
   e.preventDefault();
@@ -829,6 +863,12 @@ async function handleGhConnectSubmit(e){
     const j = await r.json();
     if(j.permissions && j.permissions.push === false){ showToast("❌ That token can't push to this repo. Give it Contents: Read & Write."); return; }
     store.set("kk_gh_repo", repo); store.set("kk_gh_token", token);
+    try{
+      const gp = document.getElementById("ghPath").value.trim().replace(/^\/+/, "");
+      const gb = document.getElementById("ghBranch").value.trim() || "main";
+      if(gp) store.set("kk_gh_path", gp); else store.del("kk_gh_path");
+      store.set("kk_gh_branch", gb);
+    }catch(e){}
     closeGhConnect();
     showToast("🔗 Connected to " + repo + "! Every save now goes live automatically.");
   }catch(err){ showToast("❌ Couldn't reach GitHub — " + String(err).slice(0,120)); }
@@ -977,6 +1017,13 @@ function openManager(){
   renderManager();
   document.getElementById("pmModal").classList.add("show");
   document.getElementById("overlay").classList.add("show");
+}
+async function reloadFromLive(){
+  if(!hasGhToken()){ openGhConnect(); return; }
+  shopCache.products = [];
+  await loadShopData();
+  render(); renderCart(); renderManager();
+  showToast("🔄 Reloaded the live catalog from GitHub (catalog.json).");
 }
 function closeManager(){
   document.getElementById("pmModal").classList.remove("show");
@@ -1269,6 +1316,6 @@ restoreOwner();
   updateMigrateRow();
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a68c53a42c161190',t:'MTc5NzA3NDI4OQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a68c53a42c161190',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a68c5cf97fed118e',t:'MTc5NzA3NDY3MQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a68c5cf97fed118e',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
