@@ -1,18 +1,8 @@
 {
   "version": 4,
-  "updated": "2026-12-12T11:17:03.259Z",
+  "updated": "2026-12-12T11:17:22.259Z",
   "order": "",
   "products": [
-    {
-      "name": "fs",
-      "price": 342,
-      "old": 2352,
-      "cat": "stationery",
-      "emoji": "✨",
-      "image": "",
-      "badge": "",
-      "modified": false
-    },
     {
       "name": "Rainbow Unicorn Pen Set (Test Item)",
       "price": 30,
