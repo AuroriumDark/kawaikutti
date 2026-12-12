@@ -1,15 +1,5 @@
 {
   "version": 3,
-  "updated": "2026-12-12T08:49:13.235Z",
-  "products": [
-    {
-      "name": "3ed",
-      "price": 3,
-      "old": 4,
-      "cat": "stationery",
-      "emoji": "✨",
-      "image": "",
-      "badge": ""
-    }
-  ]
+  "updated": "2026-12-12T08:50:08.770Z",
+  "products": []
 }
